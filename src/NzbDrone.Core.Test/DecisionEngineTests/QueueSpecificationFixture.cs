@@ -232,5 +232,70 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
 
             Subject.IsSatisfiedBy(_remoteMovie, new()).Accepted.Should().BeFalse();
         }
+
+        private RemoteMovie GivenQueuedRelease(Quality quality, params Language[] languages)
+        {
+            return Builder<RemoteMovie>.CreateNew()
+                                       .With(r => r.Movie = _movie)
+                                       .With(r => r.Languages = languages.ToList())
+                                       .With(r => r.ParsedMovieInfo = new ParsedMovieInfo { Quality = new QualityModel(quality), Languages = languages.ToList() })
+                                       .With(r => r.Release = _releaseInfo)
+                                       .With(r => r.CustomFormats = new List<CustomFormat>())
+                                       .Build();
+        }
+
+        private void GivenMultiLanguageMovie()
+        {
+            _movie.WantedLanguages = new List<Language> { Language.English, Language.Danish };
+            _movie.QualityProfile.Cutoff = Quality.HDTV720p.Id;
+        }
+
+        [Test]
+        public void should_return_true_when_queued_release_is_for_another_language_slot()
+        {
+            GivenMultiLanguageMovie();
+            _remoteMovie.Languages = new List<Language> { Language.English };
+            _remoteMovie.ParsedMovieInfo.Quality = new QualityModel(Quality.SDTV);
+
+            GivenQueue(new List<RemoteMovie> { GivenQueuedRelease(Quality.Bluray1080p, Language.Danish) });
+
+            Subject.IsSatisfiedBy(_remoteMovie, new()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_return_false_when_queued_release_for_same_language_slot_meets_cutoff()
+        {
+            GivenMultiLanguageMovie();
+            _remoteMovie.Languages = new List<Language> { Language.Danish };
+            _remoteMovie.ParsedMovieInfo.Quality = new QualityModel(Quality.SDTV);
+
+            GivenQueue(new List<RemoteMovie> { GivenQueuedRelease(Quality.Bluray1080p, Language.Danish) });
+
+            Subject.IsSatisfiedBy(_remoteMovie, new()).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_return_false_when_queued_multi_language_release_covers_the_slot()
+        {
+            GivenMultiLanguageMovie();
+            _remoteMovie.Languages = new List<Language> { Language.Danish };
+            _remoteMovie.ParsedMovieInfo.Quality = new QualityModel(Quality.SDTV);
+
+            GivenQueue(new List<RemoteMovie> { GivenQueuedRelease(Quality.Bluray1080p, Language.English, Language.Danish) });
+
+            Subject.IsSatisfiedBy(_remoteMovie, new()).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_return_true_when_multi_language_release_fills_a_slot_the_queued_release_does_not()
+        {
+            GivenMultiLanguageMovie();
+            _remoteMovie.Languages = new List<Language> { Language.English, Language.Danish };
+            _remoteMovie.ParsedMovieInfo.Quality = new QualityModel(Quality.SDTV);
+
+            GivenQueue(new List<RemoteMovie> { GivenQueuedRelease(Quality.Bluray1080p, Language.Danish) });
+
+            Subject.IsSatisfiedBy(_remoteMovie, new()).Accepted.Should().BeTrue();
+        }
     }
 }

@@ -1,12 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using FizzWare.NBuilder;
+using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Download.Aggregation;
 using NzbDrone.Core.Download.Pending;
+using NzbDrone.Core.Languages;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Qualities;
@@ -124,6 +127,57 @@ namespace NzbDrone.Core.Test.Download.Pending.PendingReleaseServiceTests
             Subject.Handle(new MovieGrabbedEvent(_remoteMovie));
 
             VerifyNoDelete();
+        }
+
+        private void GivenMultiLanguage(params Language[] grabbedLanguages)
+        {
+            _movie.WantedLanguages = new List<Language> { Language.English, Language.Danish };
+            _parsedMovieInfo.Languages = grabbedLanguages.ToList();
+            _remoteMovie.Languages = grabbedLanguages.ToList();
+
+            Mocker.GetMock<IRemoteMovieAggregationService>()
+                  .Setup(s => s.Augment(It.IsAny<RemoteMovie>()))
+                  .Callback<RemoteMovie>(r => r.Languages = r.ParsedMovieInfo.Languages)
+                  .Returns<RemoteMovie>(r => r);
+        }
+
+        private void GivenHeldRelease(QualityModel quality, params Language[] languages)
+        {
+            GivenHeldRelease(quality);
+            _heldReleases.Last().ParsedMovieInfo.Languages = languages.ToList();
+        }
+
+        [Test]
+        public void should_not_delete_pending_release_for_another_language_slot()
+        {
+            GivenMultiLanguage(Language.English);
+            GivenHeldRelease(new QualityModel(Quality.HDTV720p), Language.Danish);
+
+            Subject.Handle(new MovieGrabbedEvent(_remoteMovie));
+
+            VerifyNoDelete();
+        }
+
+        [Test]
+        public void should_delete_pending_release_for_the_same_language_slot()
+        {
+            GivenMultiLanguage(Language.English, Language.Danish);
+            GivenHeldRelease(new QualityModel(Quality.HDTV720p), Language.Danish);
+
+            Subject.Handle(new MovieGrabbedEvent(_remoteMovie));
+
+            VerifyDelete();
+        }
+
+        [Test]
+        public void oldest_pending_release_should_only_consider_releases_sharing_a_language_slot()
+        {
+            GivenMultiLanguage(Language.English);
+            GivenHeldRelease(new QualityModel(Quality.HDTV720p), Language.Danish);
+
+            Subject.OldestPendingRelease(_movie.Id, new List<Language> { Language.English }).Should().BeNull();
+            Subject.OldestPendingRelease(_movie.Id, new List<Language> { Language.Danish }).Should().NotBeNull();
+            Subject.OldestPendingRelease(_movie.Id).Should().NotBeNull();
         }
 
         private void VerifyDelete()
