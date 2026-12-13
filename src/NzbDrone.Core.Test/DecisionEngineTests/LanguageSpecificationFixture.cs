@@ -108,5 +108,23 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
 
             Mocker.Resolve<LanguageSpecification>().IsSatisfiedBy(_remoteMovie, It.IsAny<ReleaseDecisionInformation>()).Accepted.Should().BeTrue();
         }
+
+        [Test]
+        public void should_return_true_for_wanted_language_release_when_movie_keeps_a_file_per_language()
+        {
+            WithGermanRelease();
+            _remoteMovie.Movie.WantedLanguages = new List<Language> { Language.German, Language.Danish };
+
+            Mocker.Resolve<LanguageSpecification>().IsSatisfiedBy(_remoteMovie, new()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_still_check_profile_language_with_a_single_wanted_language()
+        {
+            WithGermanRelease();
+            _remoteMovie.Movie.WantedLanguages = new List<Language> { Language.German };
+
+            Mocker.Resolve<LanguageSpecification>().IsSatisfiedBy(_remoteMovie, new()).Accepted.Should().BeFalse();
+        }
     }
 }
