@@ -64,7 +64,7 @@ const wantedLanguagesOptions = [
   {
     key: 'replace',
     get value() {
-      return translate('WantedLanguages');
+      return translate('Replace');
     },
   },
 ];
