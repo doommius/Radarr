@@ -152,6 +152,8 @@
 .qualityProfileName,
 .statusName,
 .originalLanguage,
+.wantedLanguages,
+.missingLanguages,
 .studio,
 .collection,
 .genres {

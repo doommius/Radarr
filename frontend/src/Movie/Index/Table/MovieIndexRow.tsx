@@ -23,6 +23,7 @@ import createMovieIndexItemSelector from 'Movie/Index/createMovieIndexItemSelect
 import { Statistics } from 'Movie/Movie';
 import MoviePopularityIndex from 'Movie/MoviePopularityIndex';
 import MovieTitleLink from 'Movie/MovieTitleLink';
+import { getWantedLanguageNames } from 'Movie/WantedLanguages/getWantedLanguages';
 import { executeCommand } from 'Store/Actions/commandActions';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
 import { SelectStateInputProps } from 'typings/props';
@@ -60,6 +61,7 @@ function MovieIndexRow(props: MovieIndexRowProps) {
     studio,
     status,
     originalLanguage,
+    wantedLanguages = [],
     originalTitle,
     added,
     statistics = {} as Statistics,
@@ -206,6 +208,19 @@ function MovieIndexRow(props: MovieIndexRowProps) {
           return (
             <VirtualTableRowCell key={name} className={styles[name]}>
               {originalLanguage.name}
+            </VirtualTableRowCell>
+          );
+        }
+
+        if (name === 'wantedLanguages') {
+          const wantedLanguageNames = getWantedLanguageNames({
+            wantedLanguages,
+            originalLanguage,
+          });
+
+          return (
+            <VirtualTableRowCell key={name} className={styles[name]}>
+              <span title={wantedLanguageNames}>{wantedLanguageNames}</span>
             </VirtualTableRowCell>
           );
         }

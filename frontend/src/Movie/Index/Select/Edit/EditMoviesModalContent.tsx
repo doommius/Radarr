@@ -8,7 +8,9 @@ import ModalContent from 'Components/Modal/ModalContent';
 import ModalFooter from 'Components/Modal/ModalFooter';
 import ModalHeader from 'Components/Modal/ModalHeader';
 import { inputTypes } from 'Helpers/Props';
+import Language from 'Language/Language';
 import MoveMovieModal from 'Movie/MoveMovie/MoveMovieModal';
+import WantedLanguagesInput from 'Movie/WantedLanguages/WantedLanguagesInput';
 import { InputChanged } from 'typings/inputs';
 import translate from 'Utilities/String/translate';
 import styles from './EditMoviesModalContent.css';
@@ -19,6 +21,7 @@ interface SavePayload {
   minimumAvailability?: string;
   rootFolderPath?: string;
   moveFiles?: boolean;
+  wantedLanguages?: Language[];
 }
 
 interface EditMoviesModalContentProps {
@@ -51,6 +54,21 @@ const monitoredOptions = [
   },
 ];
 
+const wantedLanguagesOptions = [
+  {
+    key: NO_CHANGE,
+    get value() {
+      return translate('NoChange');
+    },
+  },
+  {
+    key: 'replace',
+    get value() {
+      return translate('WantedLanguages');
+    },
+  },
+];
+
 function EditMoviesModalContent(props: EditMoviesModalContentProps) {
   const { movieIds, onSavePress, onModalClose } = props;
 
@@ -60,6 +78,8 @@ function EditMoviesModalContent(props: EditMoviesModalContentProps) {
   );
   const [minimumAvailability, setMinimumAvailability] = useState(NO_CHANGE);
   const [rootFolderPath, setRootFolderPath] = useState(NO_CHANGE);
+  const [wantedLanguagesMode, setWantedLanguagesMode] = useState(NO_CHANGE);
+  const [wantedLanguages, setWantedLanguages] = useState<Language[]>([]);
   const [isConfirmMoveModalOpen, setIsConfirmMoveModalOpen] = useState(false);
 
   const save = useCallback(
@@ -82,6 +102,11 @@ function EditMoviesModalContent(props: EditMoviesModalContentProps) {
         payload.minimumAvailability = minimumAvailability as string;
       }
 
+      if (wantedLanguagesMode !== NO_CHANGE) {
+        hasChanges = true;
+        payload.wantedLanguages = wantedLanguages;
+      }
+
       if (rootFolderPath !== NO_CHANGE) {
         hasChanges = true;
         payload.rootFolderPath = rootFolderPath;
@@ -99,6 +124,8 @@ function EditMoviesModalContent(props: EditMoviesModalContentProps) {
       qualityProfileId,
       minimumAvailability,
       rootFolderPath,
+      wantedLanguagesMode,
+      wantedLanguages,
       onSavePress,
       onModalClose,
     ]
@@ -118,6 +145,12 @@ function EditMoviesModalContent(props: EditMoviesModalContentProps) {
           break;
         case 'rootFolderPath':
           setRootFolderPath(value as string);
+          break;
+        case 'wantedLanguagesMode':
+          setWantedLanguagesMode(value as string);
+          break;
+        case 'wantedLanguages':
+          setWantedLanguages(value as Language[]);
           break;
         default:
           console.warn('EditMoviesModalContent Unknown Input');
@@ -192,6 +225,31 @@ function EditMoviesModalContent(props: EditMoviesModalContentProps) {
             onChange={onInputChange}
           />
         </FormGroup>
+
+        <FormGroup>
+          <FormLabel>{translate('WantedLanguages')}</FormLabel>
+
+          <FormInputGroup
+            type={inputTypes.SELECT}
+            name="wantedLanguagesMode"
+            value={wantedLanguagesMode}
+            values={wantedLanguagesOptions}
+            onChange={onInputChange}
+          />
+        </FormGroup>
+
+        {wantedLanguagesMode === NO_CHANGE ? null : (
+          <FormGroup>
+            <FormLabel>{translate('Languages')}</FormLabel>
+
+            <WantedLanguagesInput
+              name="wantedLanguages"
+              value={wantedLanguages}
+              helpText={translate('WantedLanguagesHelpText')}
+              onChange={onInputChange}
+            />
+          </FormGroup>
+        )}
 
         <FormGroup>
           <FormLabel>{translate('RootFolder')}</FormLabel>

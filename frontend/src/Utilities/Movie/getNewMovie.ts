@@ -1,3 +1,4 @@
+import Language from 'Language/Language';
 import Movie, { MovieAvailability, MovieMonitor } from 'Movie/Movie';
 
 interface NewMoviePayload {
@@ -7,6 +8,7 @@ interface NewMoviePayload {
   minimumAvailability: MovieAvailability;
   tags: number[];
   searchForMovie?: boolean;
+  wantedLanguages?: Language[];
 }
 
 function getNewMovie(movie: Movie, payload: NewMoviePayload) {
@@ -17,6 +19,7 @@ function getNewMovie(movie: Movie, payload: NewMoviePayload) {
     minimumAvailability,
     tags,
     searchForMovie = false,
+    wantedLanguages,
   } = payload;
 
   const addOptions = {
@@ -30,6 +33,10 @@ function getNewMovie(movie: Movie, payload: NewMoviePayload) {
   movie.minimumAvailability = minimumAvailability;
   movie.rootFolderPath = rootFolderPath;
   movie.tags = tags;
+
+  if (wantedLanguages) {
+    movie.wantedLanguages = wantedLanguages;
+  }
 
   return movie;
 }

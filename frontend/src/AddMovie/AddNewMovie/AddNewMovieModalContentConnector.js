@@ -61,7 +61,8 @@ class AddNewMovieModalContentConnector extends Component {
       qualityProfileId,
       minimumAvailability,
       searchForMovie,
-      tags
+      tags,
+      wantedLanguages
     } = this.props;
 
     this.props.addMovie({
@@ -71,7 +72,8 @@ class AddNewMovieModalContentConnector extends Component {
       qualityProfileId: qualityProfileId.value,
       minimumAvailability: minimumAvailability.value,
       searchForMovie: searchForMovie.value,
-      tags: tags.value
+      tags: tags.value,
+      wantedLanguages: wantedLanguages?.value ?? []
     });
   };
 
@@ -97,6 +99,7 @@ AddNewMovieModalContentConnector.propTypes = {
   minimumAvailability: PropTypes.object.isRequired,
   searchForMovie: PropTypes.object.isRequired,
   tags: PropTypes.object.isRequired,
+  wantedLanguages: PropTypes.object,
   onModalClose: PropTypes.func.isRequired,
   setAddMovieDefault: PropTypes.func.isRequired,
   addMovie: PropTypes.func.isRequired

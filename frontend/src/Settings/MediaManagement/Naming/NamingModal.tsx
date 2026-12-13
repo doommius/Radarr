@@ -167,6 +167,8 @@ const releaseGroupTokens = [
   { token: '{Release Group}', example: 'Rls Grp', footNotes: '1' },
 ];
 
+const languageSlotTokens = [{ token: '{Language Slots}', example: '[EN+DA]' }];
+
 const editionTokens = [
   { token: '{Edition Tags}', example: 'IMAX', footNotes: '1' },
 ];
@@ -410,6 +412,23 @@ function NamingModal(props: NamingModalProps) {
                 <div className={styles.footNote}>
                   <sup className={styles.identifier}>1</sup>
                   <InlineMarkdown data={translate('ReleaseGroupFootNote')} />
+                </div>
+              </FieldSet>
+
+              <FieldSet legend={translate('WantedLanguages')}>
+                <div className={styles.groups}>
+                  {languageSlotTokens.map(({ token, example }) => {
+                    return (
+                      <NamingOption
+                        key={token}
+                        token={token}
+                        example={example}
+                        tokenSeparator={tokenSeparator}
+                        tokenCase={tokenCase}
+                        onPress={handleOptionPress}
+                      />
+                    );
+                  })}
                 </div>
               </FieldSet>
 

@@ -1,5 +1,6 @@
 import { createAction } from 'redux-actions';
 import { filterBuilderTypes, filterBuilderValueTypes, sortDirections } from 'Helpers/Props';
+import { getWantedLanguageNames, getWantedLanguages } from 'Movie/WantedLanguages/getWantedLanguages';
 import sortByProp from 'Utilities/Array/sortByProp';
 import translate from 'Utilities/String/translate';
 import createHandleActions from './Creators/createHandleActions';
@@ -112,6 +113,12 @@ export const defaultState = {
     {
       name: 'originalLanguage',
       label: () => translate('OriginalLanguage'),
+      isSortable: true,
+      isVisible: false
+    },
+    {
+      name: 'wantedLanguages',
+      label: () => translate('WantedLanguages'),
       isSortable: true,
       isVisible: false
     },
@@ -274,6 +281,12 @@ export const defaultState = {
       const { originalLanguage ={} } = item;
 
       return originalLanguage.name;
+    },
+
+    wantedLanguages: function(item) {
+      const names = getWantedLanguageNames(item);
+
+      return names ? names.toLowerCase() : undefined;
     },
 
     releaseGroups: function(item) {
@@ -485,6 +498,27 @@ export const defaultState = {
       label: () => translate('SizeOnDisk'),
       type: filterBuilderTypes.NUMBER,
       valueType: filterBuilderValueTypes.BYTES
+    },
+    {
+      name: 'wantedLanguages',
+      label: () => translate('WantedLanguages'),
+      type: filterBuilderTypes.ARRAY,
+      optionsSelector: function(items) {
+        const languageList = items.reduce((acc, movie) => {
+          getWantedLanguages(movie).forEach((language) => {
+            if (acc.findIndex((a) => a.id === language.name) === -1) {
+              acc.push({
+                id: language.name,
+                name: language.name
+              });
+            }
+          });
+
+          return acc;
+        }, []);
+
+        return languageList.sort(sortByProp('name'));
+      }
     },
     {
       name: 'genres',

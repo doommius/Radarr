@@ -34,7 +34,8 @@ export const defaultState = {
     qualityProfileId: 0,
     minimumAvailability: 'released',
     searchForMovie: true,
-    tags: []
+    tags: [],
+    wantedLanguages: []
   }
 };
 
