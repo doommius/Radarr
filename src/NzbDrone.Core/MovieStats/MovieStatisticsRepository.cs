@@ -43,6 +43,12 @@ namespace NzbDrone.Core.MovieStats
             {
                 var file = filesResult.SingleOrDefault(f => f.MovieId == e.MovieId);
 
+                // Movies with several wanted languages can have more than one file
+                if (e.MovieFileCount > 0 && file != null && (e.WantedLanguagesString?.Contains(',') ?? false))
+                {
+                    e.MovieFileCount = file.MovieFileCount;
+                }
+
                 e.SizeOnDisk = file?.SizeOnDisk ?? 0;
                 e.ReleaseGroupsString = file?.ReleaseGroupsString;
                 e.MovieFileQualitiesString = file?.MovieFileQualitiesString;
@@ -64,7 +70,8 @@ namespace NzbDrone.Core.MovieStats
         {
             return new SqlBuilder(_database.DatabaseType)
                 .Select(@"""Movies"".""Id"" AS MovieId,
-                        SUM(CASE WHEN ""MovieFileId"" > 0 THEN 1 ELSE 0 END) AS MovieFileCount")
+                        SUM(CASE WHEN ""MovieFileId"" > 0 THEN 1 ELSE 0 END) AS MovieFileCount,
+                        MAX(""Movies"".""WantedLanguages"") AS WantedLanguagesString")
                 .GroupBy<Movie>(x => x.Id);
         }
 
@@ -74,6 +81,7 @@ namespace NzbDrone.Core.MovieStats
             {
                 return new SqlBuilder(_database.DatabaseType)
                     .Select(@"""MovieId"",
+                            COUNT(*) AS MovieFileCount,
                             SUM(COALESCE(""Size"", 0)) AS SizeOnDisk,
                             GROUP_CONCAT(""ReleaseGroup"", '|') AS ReleaseGroupsString,
                             GROUP_CONCAT(JSON_EXTRACT(""Quality"", '$.quality'), '|') AS MovieFileQualitiesString")
@@ -82,6 +90,7 @@ namespace NzbDrone.Core.MovieStats
 
             return new SqlBuilder(_database.DatabaseType)
                 .Select(@"""MovieId"",
+                        COUNT(*) AS MovieFileCount,
                         SUM(COALESCE(""Size"", 0)) AS SizeOnDisk,
                         string_agg(DISTINCT ""ReleaseGroup"", '|') AS ReleaseGroupsString,
                         string_agg(DISTINCT ""Quality""::json->>'quality', '|') AS MovieFileQualitiesString")
