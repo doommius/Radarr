@@ -4,6 +4,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.History;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
@@ -50,6 +51,15 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 
             if (mostRecent != null && mostRecent.EventType == MovieHistoryEventType.Grabbed)
             {
+                // A grab only competes if it fills every language slot this release would fill
+                if (subject.Movie.IsMultiLanguage() &&
+                    !LanguageSlotHelper.CoversAll(LanguageSlotHelper.GetSlots(subject.Movie, mostRecent.Languages),
+                                                  LanguageSlotHelper.GetSlots(subject.Movie, subject.Languages)))
+                {
+                    _logger.Debug("Most recent grab is for other language slot(s), skipping");
+                    return DownloadSpecDecision.Accept();
+                }
+
                 var recent = mostRecent.Date.After(DateTime.UtcNow.AddHours(-12));
 
                 if (!recent && cdhEnabled)

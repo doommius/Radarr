@@ -1,6 +1,7 @@
 using System.Linq;
 using NLog;
 using NzbDrone.Core.Download.Pending;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
@@ -38,7 +39,8 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
             var pending = _pendingReleaseService.GetPendingQueue();
 
             var matchingMovie = pending.Where(q => q.RemoteMovie?.Movie != null &&
-                                                   q.RemoteMovie.Movie.Id == subject.Movie.Id)
+                                                   q.RemoteMovie.Movie.Id == subject.Movie.Id &&
+                                                   SharesLanguageSlot(subject, q.RemoteMovie))
                 .ToList();
 
             if (matchingMovie.Any())
@@ -48,6 +50,21 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
             }
 
             return DownloadSpecDecision.Accept();
+        }
+
+        // Movies with several wanted languages: only a pending release for the same language slot delays this one
+        private static bool SharesLanguageSlot(RemoteMovie subject, RemoteMovie pending)
+        {
+            var movie = subject.Movie;
+
+            if (!movie.IsMultiLanguage())
+            {
+                return true;
+            }
+
+            return LanguageSlotHelper.GetSlots(movie, subject.Languages)
+                                     .Intersect(LanguageSlotHelper.GetSlots(movie, pending.Languages))
+                                     .Any();
         }
     }
 }
