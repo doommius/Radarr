@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
@@ -11,6 +12,7 @@ using NzbDrone.Core.DecisionEngine.Specifications;
 using NzbDrone.Core.DecisionEngine.Specifications.RssSync;
 using NzbDrone.Core.History;
 using NzbDrone.Core.IndexerSearch.Definitions;
+using NzbDrone.Core.Languages;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Qualities;
@@ -239,6 +241,34 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         {
             GivenCdhDisabled();
             GivenMostRecentForEpisode(FIRST_EPISODE_ID, "test", _notupgradableQuality, DateTime.UtcNow.AddDays(-100), MovieHistoryEventType.Grabbed);
+            _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
+        }
+
+        private void GivenRecentGrab(QualityModel quality, params Language[] languages)
+        {
+            Mocker.GetMock<IHistoryService>().Setup(s => s.MostRecentForMovie(It.IsAny<int>()))
+                  .Returns(new MovieHistory { DownloadId = "test", Quality = quality, Languages = languages.ToList(), Date = DateTime.UtcNow, EventType = MovieHistoryEventType.Grabbed });
+        }
+
+        [Test]
+        public void should_accept_when_recent_grab_is_for_another_language_slot()
+        {
+            _fakeMovie.WantedLanguages = new List<Language> { Language.English, Language.Danish };
+            _parseResultSingle.Languages = new List<Language> { Language.English };
+
+            GivenRecentGrab(new QualityModel(Quality.Bluray1080p), Language.Danish);
+
+            _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_reject_when_recent_grab_for_same_language_slot_meets_cutoff()
+        {
+            _fakeMovie.WantedLanguages = new List<Language> { Language.English, Language.Danish };
+            _parseResultSingle.Languages = new List<Language> { Language.Danish };
+
+            GivenRecentGrab(new QualityModel(Quality.Bluray1080p), Language.English, Language.Danish);
+
             _upgradeHistory.IsSatisfiedBy(_parseResultSingle, new()).Accepted.Should().BeFalse();
         }
     }
