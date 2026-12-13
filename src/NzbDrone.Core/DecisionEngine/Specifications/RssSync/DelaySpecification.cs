@@ -1,6 +1,7 @@
 using NLog;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download.Pending;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Delay;
 using NzbDrone.Core.Qualities;
@@ -103,7 +104,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
                 }
             }
 
-            var oldest = _pendingReleaseService.OldestPendingRelease(subject.Movie.Id);
+            var oldest = _pendingReleaseService.OldestPendingRelease(subject.Movie.Id, subject.Movie.IsMultiLanguage() ? subject.Languages : null);
 
             if (oldest != null && oldest.Release.AgeMinutes > delay)
             {
