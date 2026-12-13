@@ -7,6 +7,7 @@ using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Queue;
@@ -62,7 +63,7 @@ namespace NzbDrone.Core.IndexerSearch
 
             var movies = _movieService.MoviesWithoutFiles(pagingSpec).Records.ToList();
 
-            var queue = _queueService.GetQueue().Where(q => q.Movie != null).Select(q => q.Movie.Id);
+            var queue = GetQueuedMovieIds();
             var missing = movies.Where(e => !queue.Contains(e.Id)).ToList();
 
             SearchForBulkMovies(missing, message.Trigger == CommandTrigger.Manual).GetAwaiter().GetResult();
@@ -82,10 +83,20 @@ namespace NzbDrone.Core.IndexerSearch
 
             var movies = _movieCutoffService.MoviesWhereCutoffUnmet(pagingSpec).Records.ToList();
 
-            var queue = _queueService.GetQueue().Where(q => q.Movie != null).Select(q => q.Movie.Id);
+            var queue = GetQueuedMovieIds();
             var missing = movies.Where(e => !queue.Contains(e.Id)).ToList();
 
             SearchForBulkMovies(missing, message.Trigger == CommandTrigger.Manual).GetAwaiter().GetResult();
+        }
+
+        // Queued releases of movies with several wanted languages can be for another language slot,
+        // those are left to the queue check of the decision engine
+        private List<int> GetQueuedMovieIds()
+        {
+            return _queueService.GetQueue()
+                                .Where(q => q.Movie != null && !q.Movie.IsMultiLanguage())
+                                .Select(q => q.Movie.Id)
+                                .ToList();
         }
 
         private async Task SearchForBulkMovies(List<Movie> movies, bool userInvokedSearch)
