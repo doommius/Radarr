@@ -391,10 +391,18 @@ namespace NzbDrone.Core.Organizer
                 return pattern + "{ Language Slots}";
             }
 
-            // Keep a space between the slot languages and the release group if the format has one, e.g. "[DA] [GRP]"
-            var hasSpaceBefore = releaseGroup.Index > 0 && pattern[releaseGroup.Index - 1] == ' ';
+            // Insert before a literal separator in front of the release group, e.g. "{Quality Full}-{Release Group}"
+            var index = releaseGroup.Index;
 
-            return pattern.Insert(releaseGroup.Index, hasSpaceBefore ? "{Language Slots} " : "{ Language Slots}");
+            while (index > 0 && "-._".Contains(pattern[index - 1]))
+            {
+                index--;
+            }
+
+            // Keep a space between the slot languages and the release group if the format has one, e.g. "[DA] [GRP]"
+            var hasSpaceBefore = index > 0 && pattern[index - 1] == ' ';
+
+            return pattern.Insert(index, hasSpaceBefore ? "{Language Slots} " : "{ Language Slots}");
         }
 
         private void AddLanguageSlotTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, MovieFile movieFile)

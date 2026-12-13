@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Dapper;
 using NzbDrone.Core.Datastore;
@@ -20,7 +21,7 @@ namespace NzbDrone.Core.Housekeeping.Housekeepers
         public void Clean()
         {
             // Movies with several wanted languages keep additional files linked through MovieFiles.MovieId
-            var multiLanguageMovieIds = _movieRepository.GetWithWantedLanguages()
+            var multiLanguageMovieIds = (_movieRepository.GetWithWantedLanguages() ?? new List<Movie>())
                                                         .Where(m => m.IsMultiLanguage())
                                                         .Select(m => m.Id)
                                                         .ToList();
@@ -35,8 +36,7 @@ namespace NzbDrone.Core.Housekeeping.Housekeepers
                                  LEFT OUTER JOIN ""Movies""
                                  ON ""MovieFiles"".""Id"" = ""Movies"".""MovieFileId""
                                  WHERE ""Movies"".""Id"" IS NULL
-                                 AND ""MovieFiles"".""MovieId"" NOT IN @MovieIds)",
-                               new { MovieIds = multiLanguageMovieIds });
+                                 AND ""MovieFiles"".""MovieId"" NOT IN (" + string.Join(",", multiLanguageMovieIds) + "))");
 
                 return;
             }
