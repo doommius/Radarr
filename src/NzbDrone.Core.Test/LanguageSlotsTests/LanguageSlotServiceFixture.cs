@@ -318,6 +318,39 @@ namespace NzbDrone.Core.Test.LanguageSlotsTests
                    .Select(f => f.Id).Should().BeEquivalentTo(new[] { 1, 2 });
         }
 
+        [Test]
+        public void should_be_redundant_when_an_equal_multi_language_file_fills_the_slot()
+        {
+            GivenFile(1, Quality.Bluray1080p, Language.English, Language.Danish);
+
+            Subject.IsRedundant(GivenLocalMovie(Quality.Bluray1080p, Language.Danish)).Should().BeTrue();
+        }
+
+        [Test]
+        public void should_not_be_redundant_when_it_replaces_an_equal_file_in_the_same_slot()
+        {
+            GivenFile(1, Quality.Bluray1080p, Language.English);
+            GivenFile(2, Quality.Bluray1080p, Language.Danish);
+
+            Subject.IsRedundant(GivenLocalMovie(Quality.Bluray1080p, Language.Danish)).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_not_be_redundant_when_it_fills_an_empty_slot()
+        {
+            GivenFile(1, Quality.Bluray1080p, Language.English);
+
+            Subject.IsRedundant(GivenLocalMovie(Quality.HDTV720p, Language.Danish)).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_not_be_redundant_when_it_is_better_than_the_file_in_its_slot()
+        {
+            GivenFile(1, Quality.HDTV720p, Language.English, Language.Danish);
+
+            Subject.IsRedundant(GivenLocalMovie(Quality.Bluray1080p, Language.Danish)).Should().BeFalse();
+        }
+
         // Decision engine: the existing upgrade specification runs against the language slot view
         private DownloadSpecDecision EvaluateUpgradeDisk(RemoteMovie remoteMovie)
         {
