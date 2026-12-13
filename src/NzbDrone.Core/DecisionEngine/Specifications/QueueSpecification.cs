@@ -4,6 +4,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download.TrackedDownloads;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Queue;
@@ -51,6 +52,15 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 // it's a copy, of the tracked download, not a reference.
                 if (queueItem.TrackedDownloadState == TrackedDownloadState.FailedPending)
                 {
+                    continue;
+                }
+
+                // A queued release only competes if it fills every language slot this release would fill
+                if (subject.Movie.IsMultiLanguage() &&
+                    !LanguageSlotHelper.CoversAll(LanguageSlotHelper.GetSlots(subject.Movie, remoteMovie.Languages),
+                                                  LanguageSlotHelper.GetSlots(subject.Movie, subject.Languages)))
+                {
+                    _logger.Debug("Queued release is for other language slot(s), skipping. Queued: {0}", remoteMovie.Languages.ConcatToString());
                     continue;
                 }
 
