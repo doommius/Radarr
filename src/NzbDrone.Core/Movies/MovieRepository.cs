@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dapper;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies.AlternativeTitles;
@@ -20,10 +21,11 @@ namespace NzbDrone.Core.Movies
         Movie FindByTmdbId(int tmdbid);
         List<Movie> FindByTmdbId(List<int> tmdbids);
         List<Movie> MoviesBetweenDates(DateTime start, DateTime end, bool includeUnmonitored);
-        PagingSpec<Movie> MoviesWithoutFiles(PagingSpec<Movie> pagingSpec);
+        PagingSpec<Movie> MoviesWithoutFiles(PagingSpec<Movie> pagingSpec, List<int> missingSlotMovieIds = null);
         List<Movie> GetMoviesByFileId(int fileId);
         List<Movie> GetMoviesByCollectionTmdbId(int collectionId);
-        PagingSpec<Movie> MoviesWhereCutoffUnmet(PagingSpec<Movie> pagingSpec, List<QualitiesBelowCutoff> qualitiesBelowCutoff);
+        PagingSpec<Movie> MoviesWhereCutoffUnmet(PagingSpec<Movie> pagingSpec, List<QualitiesBelowCutoff> qualitiesBelowCutoff, LanguageSlotCutoff languageSlotCutoff = null);
+        List<Movie> GetWithWantedLanguages();
         Movie FindByPath(string path);
         Dictionary<int, string> AllMoviePaths();
         List<int> AllMovieTmdbIds();
@@ -58,7 +60,7 @@ namespace NzbDrone.Core.Movies
         protected override SqlBuilder Builder() => new SqlBuilder(_database.DatabaseType)
             .Join<Movie, QualityProfile>((m, p) => m.QualityProfileId == p.Id)
             .Join<Movie, MovieMetadata>((m, p) => m.MovieMetadataId == p.Id)
-            .LeftJoin<Movie, MovieFile>((m, f) => m.Id == f.MovieId)
+            .LeftJoin<Movie, MovieFile>((m, f) => m.MovieFileId == f.Id)
             .LeftJoin<MovieMetadata, AlternativeTitle>((mm, t) => mm.Id == t.MovieMetadataId);
 
         private Movie Map(Dictionary<int, Movie> dict, Movie movie, MovieMetadata metadata, QualityProfile qualityProfile, MovieFile movieFile, AlternativeTitle altTitle = null, MovieTranslation translation = null)
@@ -153,7 +155,7 @@ namespace NzbDrone.Core.Movies
             var builder = new SqlBuilder(_database.DatabaseType)
                 .Join<Movie, QualityProfile>((m, p) => m.QualityProfileId == p.Id)
                 .Join<Movie, MovieMetadata>((m, p) => m.MovieMetadataId == p.Id)
-                .LeftJoin<Movie, MovieFile>((m, f) => m.Id == f.MovieId)
+                .LeftJoin<Movie, MovieFile>((m, f) => m.MovieFileId == f.Id)
                 .Where<MovieMetadata>(x => titles.Contains(x.CleanTitle) || titles.Contains(x.CleanOriginalTitle));
 
             _ = _database.QueryJoined<Movie, MovieMetadata, QualityProfile, MovieFile>(
@@ -171,7 +173,7 @@ namespace NzbDrone.Core.Movies
                 .Join<AlternativeTitle, MovieMetadata>((t, mm) => t.MovieMetadataId == mm.Id)
                 .Join<MovieMetadata, Movie>((mm, m) => mm.Id == m.MovieMetadataId)
                 .Join<Movie, QualityProfile>((m, p) => m.QualityProfileId == p.Id)
-                .LeftJoin<Movie, MovieFile>((m, f) => m.Id == f.MovieId)
+                .LeftJoin<Movie, MovieFile>((m, f) => m.MovieFileId == f.Id)
                 .Where<AlternativeTitle>(x => titles.Contains(x.CleanTitle));
 
             _ = _database.QueryJoined<AlternativeTitle, QualityProfile, Movie, MovieMetadata, MovieFile>(
@@ -193,7 +195,7 @@ namespace NzbDrone.Core.Movies
                 .Join<MovieTranslation, MovieMetadata>((t, mm) => t.MovieMetadataId == mm.Id)
                 .Join<MovieMetadata, Movie>((mm, m) => mm.Id == m.MovieMetadataId)
                 .Join<Movie, QualityProfile>((m, p) => m.QualityProfileId == p.Id)
-                .LeftJoin<Movie, MovieFile>((m, f) => m.Id == f.MovieId)
+                .LeftJoin<Movie, MovieFile>((m, f) => m.MovieFileId == f.Id)
                 .Where<MovieTranslation>(x => titles.Contains(x.CleanTitle));
 
             _ = _database.QueryJoined<MovieTranslation, QualityProfile, Movie, MovieMetadata, MovieFile>(
@@ -249,32 +251,71 @@ namespace NzbDrone.Core.Movies
             return Query(builder);
         }
 
-        public SqlBuilder MoviesWithoutFilesBuilder() => Builder()
-            .Where<Movie>(x => x.MovieFileId == 0)
-            .Where<Movie>(m => m.MovieMetadata.Value.Year > 0)
-            .GroupBy<Movie>(m => m.Id)
-            .GroupBy<MovieMetadata>(m => m.Id);
-
-        public PagingSpec<Movie> MoviesWithoutFiles(PagingSpec<Movie> pagingSpec)
+        public SqlBuilder MoviesWithoutFilesBuilder(List<int> missingSlotMovieIds = null)
         {
-            pagingSpec.Records = GetPagedRecords(MoviesWithoutFilesBuilder(), pagingSpec, PagedQuery);
-            pagingSpec.TotalRecords = GetPagedRecordCount(MoviesWithoutFilesBuilder().SelectCountDistinct<Movie>(x => x.Id), pagingSpec);
+            var builder = Builder();
+
+            if (missingSlotMovieIds is { Count: > 0 })
+            {
+                // Movies with several wanted languages that have a file but miss one for a language slot
+                builder = builder.Where($"(\"{_table}\".\"MovieFileId\" = 0 OR \"{_table}\".\"Id\" IN ({string.Join(",", missingSlotMovieIds)}))");
+            }
+            else
+            {
+                builder = builder.Where<Movie>(x => x.MovieFileId == 0);
+            }
+
+            return builder
+                .Where<Movie>(m => m.MovieMetadata.Value.Year > 0)
+                .GroupBy<Movie>(m => m.Id)
+                .GroupBy<MovieMetadata>(m => m.Id);
+        }
+
+        public PagingSpec<Movie> MoviesWithoutFiles(PagingSpec<Movie> pagingSpec, List<int> missingSlotMovieIds = null)
+        {
+            pagingSpec.Records = GetPagedRecords(MoviesWithoutFilesBuilder(missingSlotMovieIds), pagingSpec, PagedQuery);
+            pagingSpec.TotalRecords = GetPagedRecordCount(MoviesWithoutFilesBuilder(missingSlotMovieIds).SelectCountDistinct<Movie>(x => x.Id), pagingSpec);
 
             return pagingSpec;
         }
 
-        public SqlBuilder MoviesWhereCutoffUnmetBuilder(List<QualitiesBelowCutoff> qualitiesBelowCutoff) => Builder()
+        public SqlBuilder MoviesWhereCutoffUnmetBuilder(List<QualitiesBelowCutoff> qualitiesBelowCutoff, LanguageSlotCutoff languageSlotCutoff = null) => Builder()
             .Where<Movie>(x => x.MovieFileId != 0)
-            .Where(BuildQualityCutoffWhereClause(qualitiesBelowCutoff))
+            .Where(BuildCutoffWhereClause(qualitiesBelowCutoff, languageSlotCutoff))
             .GroupBy<Movie>(m => m.Id)
             .GroupBy<MovieMetadata>(m => m.Id);
 
-        public PagingSpec<Movie> MoviesWhereCutoffUnmet(PagingSpec<Movie> pagingSpec, List<QualitiesBelowCutoff> qualitiesBelowCutoff)
+        public PagingSpec<Movie> MoviesWhereCutoffUnmet(PagingSpec<Movie> pagingSpec, List<QualitiesBelowCutoff> qualitiesBelowCutoff, LanguageSlotCutoff languageSlotCutoff = null)
         {
-            pagingSpec.Records = GetPagedRecords(MoviesWhereCutoffUnmetBuilder(qualitiesBelowCutoff), pagingSpec, PagedQuery);
-            pagingSpec.TotalRecords = GetPagedRecordCount(MoviesWhereCutoffUnmetBuilder(qualitiesBelowCutoff).SelectCountDistinct<Movie>(x => x.Id), pagingSpec);
+            pagingSpec.Records = GetPagedRecords(MoviesWhereCutoffUnmetBuilder(qualitiesBelowCutoff, languageSlotCutoff), pagingSpec, PagedQuery);
+            pagingSpec.TotalRecords = GetPagedRecordCount(MoviesWhereCutoffUnmetBuilder(qualitiesBelowCutoff, languageSlotCutoff).SelectCountDistinct<Movie>(x => x.Id), pagingSpec);
 
             return pagingSpec;
+        }
+
+        public List<Movie> GetWithWantedLanguages()
+        {
+            return Query(Builder().Where($"\"{_table}\".\"WantedLanguages\" <> '[]'"));
+        }
+
+        private string BuildCutoffWhereClause(List<QualitiesBelowCutoff> qualitiesBelowCutoff, LanguageSlotCutoff languageSlotCutoff)
+        {
+            var qualityClause = BuildQualityCutoffWhereClause(qualitiesBelowCutoff);
+
+            if (languageSlotCutoff == null || languageSlotCutoff.MovieIds.Count == 0)
+            {
+                return qualityClause;
+            }
+
+            // Movies with several wanted languages are checked per language slot instead of by the primary file
+            var clause = $"(\"{_table}\".\"Id\" NOT IN ({string.Join(",", languageSlotCutoff.MovieIds)}) AND {qualityClause})";
+
+            if (languageSlotCutoff.CutoffUnmetMovieIds.Count > 0)
+            {
+                clause = $"({clause} OR \"{_table}\".\"Id\" IN ({string.Join(",", languageSlotCutoff.CutoffUnmetMovieIds)}))";
+            }
+
+            return clause;
         }
 
         private string BuildQualityCutoffWhereClause(List<QualitiesBelowCutoff> qualitiesBelowCutoff)
