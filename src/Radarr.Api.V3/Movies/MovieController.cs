@@ -10,6 +10,7 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore.Events;
 using NzbDrone.Core.DecisionEngine.Specifications;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Commands;
@@ -36,7 +37,9 @@ namespace Radarr.Api.V3.Movies
                                 IHandle<MoviesDeletedEvent>,
                                 IHandle<MovieRenamedEvent>,
                                 IHandle<MoviesBulkEditedEvent>,
-                                IHandle<MediaCoversUpdatedEvent>
+                                IHandle<MediaCoversUpdatedEvent>,
+                                IHandle<MovieFileImportedEvent>,
+                                IHandle<MovieFileDeletedEvent>
     {
         private readonly IMovieService _moviesService;
         private readonly IMovieTranslationService _movieTranslationService;
@@ -47,6 +50,7 @@ namespace Radarr.Api.V3.Movies
         private readonly IRootFolderService _rootFolderService;
         private readonly IUpgradableSpecification _qualityUpgradableSpecification;
         private readonly IConfigService _configService;
+        private readonly ILanguageSlotStatusService _languageSlotStatusService;
 
         public MovieController(IBroadcastSignalRMessage signalRBroadcaster,
                            IMovieService moviesService,
@@ -58,6 +62,7 @@ namespace Radarr.Api.V3.Movies
                            IRootFolderService rootFolderService,
                            IUpgradableSpecification qualityUpgradableSpecification,
                            IConfigService configService,
+                           ILanguageSlotStatusService languageSlotStatusService,
                            RootFolderValidator rootFolderValidator,
                            MappedNetworkDriveValidator mappedNetworkDriveValidator,
                            MoviePathValidator moviesPathValidator,
@@ -76,6 +81,7 @@ namespace Radarr.Api.V3.Movies
             _movieStatisticsService = movieStatisticsService;
             _qualityUpgradableSpecification = qualityUpgradableSpecification;
             _configService = configService;
+            _languageSlotStatusService = languageSlotStatusService;
             _coverMapper = coverMapper;
             _commandQueueManager = commandQueueManager;
             _rootFolderService = rootFolderService;
@@ -161,6 +167,7 @@ namespace Radarr.Api.V3.Movies
                 }
 
                 LinkMovieStatistics(moviesResources, sdict);
+                LinkMissingLanguages(moviesResources, movies);
 
                 var rootFolders = _rootFolderService.All();
 
@@ -193,6 +200,7 @@ namespace Radarr.Api.V3.Movies
             var resource = movie.ToResource(availDelay, translation, _qualityUpgradableSpecification);
             MapCoversToLocal(resource);
             FetchAndLinkMovieStatistics(resource);
+            LinkMissingLanguages(new List<MovieResource> { resource }, new List<Movie> { movie });
 
             resource.RootFolderPath = _rootFolderService.GetBestRootFolderPath(resource.Path);
 
@@ -292,6 +300,24 @@ namespace Radarr.Api.V3.Movies
             }
         }
 
+        private void LinkMissingLanguages(List<MovieResource> resources, List<Movie> movies)
+        {
+            var status = _languageSlotStatusService.GetStatus(movies);
+
+            if (!status.Any())
+            {
+                return;
+            }
+
+            foreach (var resource in resources)
+            {
+                if (status.TryGetValue(resource.Id, out var movieStatus) && movieStatus != null)
+                {
+                    resource.MissingLanguages = movieStatus.Missing;
+                }
+            }
+        }
+
         private void FetchAndLinkMovieStatistics(MovieResource resource)
         {
             LinkMovieStatistics(resource, _movieStatisticsService.MovieStatistics(resource.Id));
@@ -346,6 +372,29 @@ namespace Radarr.Api.V3.Movies
         public void Handle(MoviesBulkEditedEvent message)
         {
             foreach (var movie in message.Movies)
+            {
+                BroadcastResourceChange(ModelAction.Updated, MapToResource(movie));
+            }
+        }
+
+        [NonAction]
+        public void Handle(MovieFileImportedEvent message)
+        {
+            BroadcastLanguageSlotChange(message.MovieInfo?.Movie?.Id ?? message.ImportedMovie?.MovieId ?? 0);
+        }
+
+        [NonAction]
+        public void Handle(MovieFileDeletedEvent message)
+        {
+            BroadcastLanguageSlotChange(message.MovieFile.MovieId);
+        }
+
+        // Movies with several wanted languages: the missing languages change with their files
+        private void BroadcastLanguageSlotChange(int movieId)
+        {
+            var movie = _moviesService.GetMovies(new[] { movieId }).FirstOrDefault();
+
+            if (movie != null && movie.IsMultiLanguage())
             {
                 BroadcastResourceChange(ModelAction.Updated, MapToResource(movie));
             }
