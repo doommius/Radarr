@@ -10,6 +10,7 @@ using NLog;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.MediaInfo;
 using NzbDrone.Core.Movies;
@@ -46,6 +47,8 @@ namespace NzbDrone.Core.Organizer
         public static readonly Regex MovieTitleRegex = new Regex(@"(?<token>\{(?:Movie)(?<separator>[- ._])(?:Clean)?(?:OriginalTitle|Title(?:The)?)(?::(?<customFormat>[a-z0-9|-]+))?\})",
                                                                             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        private static readonly Regex TrailingReleaseGroupTokenRegex = new Regex(@"\{[- ._\[(]*Release[- ._]Group(?::[^}]*)?[- ._)\]]*\}\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex LanguageSlotsTokenRegex = new Regex(@"\{[- ._\[(]*Language[- ._]Slots[- ._)\]]*\}", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex FileNameCleanupRegex = new Regex(@"([- ._])(\1)+", RegexOptions.Compiled);
         private static readonly Regex TrimSeparatorsRegex = new Regex(@"[- ._]+$", RegexOptions.Compiled);
 
@@ -122,6 +125,13 @@ namespace NzbDrone.Core.Organizer
 
             var pattern = namingConfig.StandardMovieFormat;
 
+            // Movies with several wanted languages keep one file per language slot, so they need distinct names.
+            // Unless the format places {Language Slots} itself the slot languages are added, e.g. "[EN+DA]".
+            if (movie.IsMultiLanguage() && !LanguageSlotsTokenRegex.IsMatch(pattern))
+            {
+                pattern = AddLanguageSlotsToken(pattern);
+            }
+
             var tokenHandlers = new Dictionary<string, Func<TokenMatch, string>>(FileNameBuilderTokenEqualityComparer.Instance);
             var multipleTokens = TitleRegex.Matches(pattern).Count > 1;
 
@@ -135,6 +145,7 @@ namespace NzbDrone.Core.Organizer
             AddMovieFileTokens(tokenHandlers, movieFile, multipleTokens);
             AddEditionTagsTokens(tokenHandlers, movieFile);
             AddCustomFormats(tokenHandlers, movie, movieFile, customFormats);
+            AddLanguageSlotTokens(tokenHandlers, movie, movieFile);
 
             var splitPatterns = pattern.Split(new char[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
             var components = new List<string>();
@@ -369,6 +380,29 @@ namespace NzbDrone.Core.Organizer
             { MediaInfoVideoDynamicRangeToken, 5 },
             { MediaInfoVideoDynamicRangeTypeToken, 13 }
         };
+
+        // The slot languages go before a release group at the end of the name: a trailing "[DA]" would be parsed back as release group "DA"
+        private static string AddLanguageSlotsToken(string pattern)
+        {
+            var releaseGroup = TrailingReleaseGroupTokenRegex.Match(pattern);
+
+            if (!releaseGroup.Success)
+            {
+                return pattern + "{ Language Slots}";
+            }
+
+            // Keep a space between the slot languages and the release group if the format has one, e.g. "[DA] [GRP]"
+            var hasSpaceBefore = releaseGroup.Index > 0 && pattern[releaseGroup.Index - 1] == ' ';
+
+            return pattern.Insert(releaseGroup.Index, hasSpaceBefore ? "{Language Slots} " : "{ Language Slots}");
+        }
+
+        private void AddLanguageSlotTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, MovieFile movieFile)
+        {
+            tokenHandlers["{Language Slots}"] = m => movie.IsMultiLanguage()
+                ? LanguageSlotHelper.GetSlotToken(LanguageSlotHelper.GetSlots(movie, movieFile))
+                : string.Empty;
+        }
 
         private void AddMediaInfoTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, MovieFile movieFile)
         {
