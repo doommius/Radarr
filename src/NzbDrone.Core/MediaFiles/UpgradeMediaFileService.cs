@@ -1,7 +1,10 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaFiles.MovieImport;
 using NzbDrone.Core.Parser.Model;
 
@@ -18,18 +21,21 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileService _mediaFileService;
         private readonly IMoveMovieFiles _movieFileMover;
         private readonly IDiskProvider _diskProvider;
+        private readonly ILanguageSlotService _languageSlotService;
         private readonly Logger _logger;
 
         public UpgradeMediaFileService(IRecycleBinProvider recycleBinProvider,
                                        IMediaFileService mediaFileService,
                                        IMoveMovieFiles movieFileMover,
                                        IDiskProvider diskProvider,
+                                       ILanguageSlotService languageSlotService,
                                        Logger logger)
         {
             _recycleBinProvider = recycleBinProvider;
             _mediaFileService = mediaFileService;
             _movieFileMover = movieFileMover;
             _diskProvider = diskProvider;
+            _languageSlotService = languageSlotService;
             _logger = logger;
         }
 
@@ -39,17 +45,17 @@ namespace NzbDrone.Core.MediaFiles
 
             var moveFileResult = new MovieFileMoveResult();
 
-            var existingFile = localMovie.Movie.MovieFileId > 0 ? localMovie.Movie.MovieFile : null;
+            var existingFiles = GetExistingFiles(localMovie);
 
             var rootFolder = _diskProvider.GetParentFolder(localMovie.Movie.Path);
 
             // If there are existing movie files and the root folder is missing, throw, so the old file isn't left behind during the import process.
-            if (existingFile != null && !_diskProvider.FolderExists(rootFolder))
+            if (existingFiles.Any() && !_diskProvider.FolderExists(rootFolder))
             {
                 throw new RootFolderNotFoundException($"Root folder '{rootFolder}' was not found.");
             }
 
-            if (existingFile != null)
+            foreach (var existingFile in existingFiles)
             {
                 var movieFilePath = Path.Combine(localMovie.Movie.Path, existingFile.RelativePath);
                 var subfolder = rootFolder.GetRelativePath(_diskProvider.GetParentFolder(movieFilePath));
@@ -81,6 +87,19 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             return moveFileResult;
+        }
+
+        private List<MovieFile> GetExistingFiles(LocalMovie localMovie)
+        {
+            if (localMovie.Movie.IsMultiLanguage())
+            {
+                // Only replace files whose language slots are all filled by the new file and that are not better
+                return _languageSlotService.GetFilesToReplace(localMovie);
+            }
+
+            var existingFile = localMovie.Movie.MovieFileId > 0 ? localMovie.Movie.MovieFile : null;
+
+            return existingFile == null ? new List<MovieFile>() : new List<MovieFile> { existingFile };
         }
     }
 }
