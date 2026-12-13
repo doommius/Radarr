@@ -15,6 +15,7 @@ import ModalHeader from 'Components/Modal/ModalHeader';
 import Popover from 'Components/Tooltip/Popover';
 import { icons, inputTypes, kinds, tooltipPositions } from 'Helpers/Props';
 import MoviePoster from 'Movie/MoviePoster';
+import WantedLanguagesInput from 'Movie/WantedLanguages/WantedLanguagesInput';
 import translate from 'Utilities/String/translate';
 import styles from './AddNewMovieModalContent.css';
 
@@ -48,6 +49,7 @@ class AddNewMovieModalContent extends Component {
       searchForMovie,
       folder,
       tags,
+      wantedLanguages,
       isSmallScreen,
       isWindows,
       onModalClose,
@@ -157,6 +159,18 @@ class AddNewMovieModalContent extends Component {
                 </FormGroup>
 
                 <FormGroup>
+                  <FormLabel>{translate('WantedLanguages')}</FormLabel>
+
+                  <WantedLanguagesInput
+                    name="wantedLanguages"
+                    helpText={translate('WantedLanguagesHelpText')}
+                    {...wantedLanguages}
+                    value={wantedLanguages?.value ?? []}
+                    onChange={onInputChange}
+                  />
+                </FormGroup>
+
+                <FormGroup>
                   <FormLabel>{translate('Tags')}</FormLabel>
 
                   <FormInputGroup
@@ -214,6 +228,7 @@ AddNewMovieModalContent.propTypes = {
   searchForMovie: PropTypes.object.isRequired,
   folder: PropTypes.string.isRequired,
   tags: PropTypes.object.isRequired,
+  wantedLanguages: PropTypes.object,
   isSmallScreen: PropTypes.bool.isRequired,
   isWindows: PropTypes.bool.isRequired,
   onModalClose: PropTypes.func.isRequired,

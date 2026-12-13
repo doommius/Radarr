@@ -100,6 +100,8 @@ interface Movie extends ModelBase {
   isAvailable: boolean;
   isSaving?: boolean;
   addOptions: MovieAddOptions;
+  wantedLanguages: Language[];
+  missingLanguages?: Language[];
 }
 
 export default Movie;
