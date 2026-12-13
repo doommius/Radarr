@@ -7,6 +7,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Extras;
 using NzbDrone.Core.History;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaFiles.Commands;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Commands;
@@ -77,7 +78,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                 try
                 {
                     // check if already imported
-                    if (importResults.Select(r => r.ImportDecision.LocalMovie.Movie)
+                    if (GetResultsForSameSlots(importResults, localMovie).Select(r => r.ImportDecision.LocalMovie.Movie)
                                          .Select(m => m.Id).Contains(localMovie.Movie.Id))
                     {
                         importResults.Add(new ImportResult(importDecision, "Movie has already been imported"));
@@ -207,6 +208,21 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                                             .Select(d => new ImportResult(d, d.Rejections.Select(r => r.Message).ToArray())));
 
             return importResults;
+        }
+
+        private static List<ImportResult> GetResultsForSameSlots(List<ImportResult> importResults, LocalMovie localMovie)
+        {
+            if (!localMovie.Movie.IsMultiLanguage())
+            {
+                return importResults;
+            }
+
+            // Files for other language slots of the same movie can be imported side by side
+            var slots = LanguageSlotHelper.GetSlots(localMovie);
+
+            return importResults.Where(r => r.Result == ImportResultType.Imported &&
+                                            LanguageSlotHelper.CoversAll(LanguageSlotHelper.GetSlots(r.ImportDecision.LocalMovie), slots))
+                                .ToList();
         }
     }
 }
