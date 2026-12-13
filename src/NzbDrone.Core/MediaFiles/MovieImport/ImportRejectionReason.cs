@@ -27,5 +27,6 @@ public enum ImportRejectionReason
     NotRevisionUpgrade,
     NotCustomFormatUpgrade,
     NotCustomFormatUpgradeAfterRename,
-    ExtraLanguageCopy
+    ExtraLanguageCopy,
+    WantedLanguageNotMatched
 }

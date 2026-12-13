@@ -19,6 +19,7 @@ namespace NzbDrone.Core.LanguageSlots
         void ApplySlotView(RemoteMovie remoteMovie);
         void ApplySlotView(LocalMovie localMovie);
         List<MovieFile> GetFilesToReplace(LocalMovie localMovie);
+        bool IsRedundant(LocalMovie localMovie);
     }
 
     public class LanguageSlotService : ILanguageSlotService, IHandle<MovieEditedEvent>, IHandle<MoviesBulkEditedEvent>
@@ -123,6 +124,27 @@ namespace NzbDrone.Core.LanguageSlots
             }
 
             return toReplace;
+        }
+
+        // A file is redundant when it replaces nothing and each of its language slots already has a file that is at least as good,
+        // e.g. a Danish file next to an equally good English + Danish file.
+        public bool IsRedundant(LocalMovie localMovie)
+        {
+            var movie = localMovie.Movie;
+            var newSlots = LanguageSlotHelper.GetSlots(localMovie);
+
+            if (!newSlots.Any() || GetFilesToReplace(localMovie).Any())
+            {
+                return false;
+            }
+
+            var profile = movie.QualityProfile;
+            var newFile = new MovieFile { Quality = localMovie.Quality };
+            var newScore = localMovie.CustomFormatScore;
+            var files = GetMovieFiles(movie);
+
+            return newSlots.All(slot => files.Any(f => LanguageSlotHelper.GetSlots(movie, f).Contains(slot) &&
+                                                       Compare(profile, f, Score(profile, f, movie), newFile, newScore) >= 0));
         }
 
         // Turning the feature off (zero or one wanted language) keeps one file per movie: the primary file,
