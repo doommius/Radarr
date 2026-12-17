@@ -3,6 +3,7 @@ import moment from 'moment';
 import { createAction } from 'redux-actions';
 import { batchActions } from 'redux-batched-actions';
 import { filterTypePredicates, filterTypes, sortDirections } from 'Helpers/Props';
+import { getWantedLanguages } from 'Movie/WantedLanguages/getWantedLanguages';
 import { createThunk, handleThunks } from 'Store/thunks';
 // import { batchActions } from 'redux-batched-actions';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
@@ -126,6 +127,12 @@ export const filterPredicates = {
     const { originalLanguage } = item;
 
     return predicate(originalLanguage ? originalLanguage.name : '', filterValue);
+  },
+
+  wantedLanguages: function(item, filterValue, type) {
+    const predicate = filterTypePredicates[type];
+
+    return predicate(getWantedLanguages(item).map((language) => language.name), filterValue);
   },
 
   releaseGroups: function(item, filterValue, type) {

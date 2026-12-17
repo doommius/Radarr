@@ -109,5 +109,42 @@ namespace NzbDrone.Core.Test.MovieStatsTests
         //     stats.Should().HaveCount(1);
         //     stats.First().SizeOnDisk.Should().Be(_movieFile.Size);
         // }
+
+        private void GivenTwoFilesForMovie(List<Language> wantedLanguages)
+        {
+            _movie.WantedLanguages = wantedLanguages;
+
+            var files = Builder<MovieFile>.CreateListOfSize(2)
+                .All()
+                .With(e => e.MovieId = _movie.Id)
+                .With(e => e.Size = 100)
+                .With(e => e.Quality = new QualityModel(Quality.Bluray720p))
+                .With(e => e.Languages = new List<Language> { Language.English })
+                .BuildListOfNew();
+
+            Db.InsertMany(files);
+
+            _movie.MovieFileId = files.First().Id;
+            Db.Update(_movie);
+        }
+
+        [Test]
+        public void should_count_every_file_of_a_movie_with_several_wanted_languages()
+        {
+            GivenTwoFilesForMovie(new List<Language> { Language.English, Language.Danish });
+
+            var stats = Subject.MovieStatistics();
+
+            stats.Single().MovieFileCount.Should().Be(2);
+            stats.Single().SizeOnDisk.Should().Be(200);
+        }
+
+        [Test]
+        public void should_count_the_primary_file_of_a_single_language_movie()
+        {
+            GivenTwoFilesForMovie(new List<Language> { Language.English });
+
+            Subject.MovieStatistics(_movie.Id).Single().MovieFileCount.Should().Be(1);
+        }
     }
 }

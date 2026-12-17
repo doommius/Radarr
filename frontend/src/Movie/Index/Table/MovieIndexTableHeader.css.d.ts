@@ -30,6 +30,7 @@ interface CssExports {
   'tags': string;
   'tmdbRating': string;
   'traktRating': string;
+  'wantedLanguages': string;
   'year': string;
 }
 export const cssExports: CssExports;

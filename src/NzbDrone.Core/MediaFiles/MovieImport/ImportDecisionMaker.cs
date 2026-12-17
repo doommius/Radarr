@@ -6,6 +6,7 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaFiles.MovieImport.Aggregation;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Parser.Model;
@@ -30,6 +31,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
         private readonly IDetectSample _detectSample;
         private readonly ITrackedDownloadService _trackedDownloadService;
         private readonly ILocalMovieCustomFormatCalculationService _formatCalculator;
+        private readonly ILanguageSlotService _languageSlotService;
         private readonly Logger _logger;
 
         public ImportDecisionMaker(IEnumerable<IImportDecisionEngineSpecification> specifications,
@@ -39,6 +41,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                                    IDetectSample detectSample,
                                    ITrackedDownloadService trackedDownloadService,
                                    ILocalMovieCustomFormatCalculationService formatCalculator,
+                                   ILanguageSlotService languageSlotService,
                                    Logger logger)
         {
             _specifications = specifications;
@@ -48,6 +51,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
             _detectSample = detectSample;
             _trackedDownloadService = trackedDownloadService;
             _formatCalculator = formatCalculator;
+            _languageSlotService = languageSlotService;
             _logger = logger;
         }
 
@@ -105,6 +109,9 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
 
         public ImportDecision GetDecision(LocalMovie localMovie, DownloadClientItem downloadClientItem)
         {
+            // Movies with several wanted languages: compare against the file in this file's language slot(s)
+            _languageSlotService.ApplySlotView(localMovie);
+
             var reasons = _specifications.Select(c => EvaluateSpec(c, localMovie, downloadClientItem))
                                          .Where(c => c != null);
 

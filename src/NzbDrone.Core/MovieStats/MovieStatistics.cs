@@ -15,6 +15,9 @@ namespace NzbDrone.Core.MovieStats
         public string ReleaseGroupsString { get; set; }
         public string MovieFileQualitiesString { get; set; }
 
+        // Raw wanted languages of the movie, two or more keep a file per language
+        public string WantedLanguagesString { get; set; }
+
         public List<string> ReleaseGroups
         {
             get
