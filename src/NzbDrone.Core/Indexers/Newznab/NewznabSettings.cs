@@ -59,6 +59,7 @@ namespace NzbDrone.Core.Indexers.Newznab
             Categories = new[] { 2000, 2010, 2020, 2030, 2040, 2045, 2050, 2060 };
             MultiLanguages = Array.Empty<int>();
             FailDownloads = Array.Empty<int>();
+            ReleaseLanguages = Array.Empty<int>();
         }
 
         [FieldDefinition(0, Label = "URL")]
@@ -86,7 +87,10 @@ namespace NzbDrone.Core.Indexers.Newznab
         [FieldDefinition(7, Type = FieldType.Checkbox, Label = "IndexerSettingsRemoveYear", HelpText = "IndexerSettingsRemoveYearHelpText", Advanced = true)]
         public bool RemoveYear { get; set; }
 
-        // Field 8 is used by TorznabSettings MinimumSeeders
+        [FieldDefinition(8, Type = FieldType.Select, SelectOptions = typeof(RealLanguageFieldConverter), Label = "IndexerSettingsReleaseLanguages", HelpText = "IndexerSettingsReleaseLanguagesHelpText", Advanced = true)]
+        public IEnumerable<int> ReleaseLanguages { get; set; }
+
+        // Fields 9 and up are used by TorznabSettings, starting with MinimumSeeders
         // If you need to add another field here, update TorznabSettings as well and this comment
         public virtual NzbDroneValidationResult Validate()
         {
