@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
@@ -6,6 +7,7 @@ using NUnit.Framework;
 using NzbDrone.Core.Download.Aggregation.Aggregators;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Indexers.TorrentRss;
+using NzbDrone.Core.Indexers.Torznab;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Parser.Model;
@@ -371,6 +373,82 @@ namespace NzbDrone.Core.Test.Download.Aggregation.Aggregators
             Mocker.GetMock<IIndexerFactory>().Verify(c => c.Find(10), Times.Never());
             Mocker.GetMock<IIndexerFactory>().Verify(c => c.FindByName("MyIndexer1"), Times.Once());
             Mocker.GetMock<IIndexerFactory>().VerifyNoOtherCalls();
+        }
+
+        private void GivenIndexerWithReleaseLanguages(params Language[] releaseLanguages)
+        {
+            var indexerDefinition = new IndexerDefinition
+            {
+                Id = 1,
+                Settings = new TorznabSettings { ReleaseLanguages = releaseLanguages.Select(l => l.Id).ToList() }
+            };
+
+            Mocker.GetMock<IIndexerFactory>()
+                .Setup(v => v.Find(1))
+                .Returns(indexerDefinition);
+
+            _remoteMovie.Release.IndexerId = 1;
+        }
+
+        [Test]
+        public void should_add_indexer_release_languages_to_parsed_languages()
+        {
+            var releaseTitle = "Some.Movie.2013.NORDiC.ENG.1080p.BluRay.x264-RlsGroup";
+            GivenIndexerWithReleaseLanguages(Language.Danish);
+
+            _remoteMovie.ParsedMovieInfo = GetParsedMovieInfo(new List<Language> { Language.English }, releaseTitle);
+            _remoteMovie.Release.Title = releaseTitle;
+
+            Subject.Aggregate(_remoteMovie).Languages.Should().BeEquivalentTo(new List<Language> { Language.English, Language.Danish });
+        }
+
+        [Test]
+        public void should_add_indexer_release_languages_to_original_language_when_no_language_was_parsed()
+        {
+            var releaseTitle = "Some.Movie.2013.1080p.BluRay.x264-RlsGroup";
+            GivenIndexerWithReleaseLanguages(Language.Danish);
+
+            _remoteMovie.ParsedMovieInfo = GetParsedMovieInfo(new List<Language> { Language.Unknown }, releaseTitle);
+            _remoteMovie.Release.Title = releaseTitle;
+
+            Subject.Aggregate(_remoteMovie).Languages.Should().BeEquivalentTo(new List<Language> { _movie.MovieMetadata.Value.OriginalLanguage, Language.Danish });
+        }
+
+        [Test]
+        public void should_not_duplicate_indexer_release_language_already_parsed()
+        {
+            var releaseTitle = "Some.Movie.2013.DANiSH.1080p.BluRay.x264-RlsGroup";
+            GivenIndexerWithReleaseLanguages(Language.Danish);
+
+            _remoteMovie.ParsedMovieInfo = GetParsedMovieInfo(new List<Language> { Language.Danish }, releaseTitle);
+            _remoteMovie.Release.Title = releaseTitle;
+
+            Subject.Aggregate(_remoteMovie).Languages.Should().Equal(new List<Language> { Language.Danish });
+        }
+
+        [Test]
+        public void should_add_indexer_release_languages_to_languages_provided_by_indexer()
+        {
+            var releaseTitle = "Some.Movie.2013.1080p.BluRay.x264-RlsGroup";
+            GivenIndexerWithReleaseLanguages(Language.Danish);
+
+            _remoteMovie.ParsedMovieInfo = GetParsedMovieInfo(new List<Language> { Language.Unknown }, releaseTitle);
+            _remoteMovie.Release.Title = releaseTitle;
+            _remoteMovie.Release.Languages = new List<Language> { Language.Swedish };
+
+            Subject.Aggregate(_remoteMovie).Languages.Should().BeEquivalentTo(new List<Language> { Language.Swedish, Language.Danish });
+        }
+
+        [Test]
+        public void should_replace_original_in_indexer_release_languages_with_movie_original_language()
+        {
+            var releaseTitle = "Some.Movie.2013.DANiSH.1080p.BluRay.x264-RlsGroup";
+            GivenIndexerWithReleaseLanguages(Language.Original);
+
+            _remoteMovie.ParsedMovieInfo = GetParsedMovieInfo(new List<Language> { Language.Danish }, releaseTitle);
+            _remoteMovie.Release.Title = releaseTitle;
+
+            Subject.Aggregate(_remoteMovie).Languages.Should().BeEquivalentTo(new List<Language> { Language.Danish, _movie.MovieMetadata.Value.OriginalLanguage });
         }
     }
 }
