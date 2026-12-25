@@ -50,6 +50,10 @@ import MovieGenres from 'Movie/MovieGenres';
 import MoviePoster from 'Movie/MoviePoster';
 import MovieInteractiveSearchModal from 'Movie/Search/MovieInteractiveSearchModal';
 import useMovie from 'Movie/useMovie';
+import {
+  getWantedLanguageNames,
+  keepsFilePerLanguage,
+} from 'Movie/WantedLanguages/getWantedLanguages';
 import MovieFileEditorTable from 'MovieFile/Editor/MovieFileEditorTable';
 import ExtraFileTable from 'MovieFile/Extras/ExtraFileTable';
 import OrganizePreviewModal from 'Organize/OrganizePreviewModal';
@@ -536,6 +540,8 @@ function MovieDetails({ movieId }: MovieDetailsProps) {
     monitored,
     studio,
     originalLanguage,
+    wantedLanguages = [],
+    missingLanguages = [],
     genres = [],
     collection,
     overview,
@@ -852,6 +858,36 @@ function MovieDetails({ movieId }: MovieDetailsProps) {
                   >
                     <span className={styles.originalLanguage}>
                       {originalLanguage.name}
+                    </span>
+                  </InfoLabel>
+                ) : null}
+
+                {wantedLanguages.length ? (
+                  <InfoLabel
+                    className={styles.detailsInfoLabel}
+                    name={translate('WantedLanguages')}
+                    size={sizes.LARGE}
+                  >
+                    <span className={styles.wantedLanguages}>
+                      {getWantedLanguageNames({
+                        wantedLanguages,
+                        originalLanguage,
+                      })}
+                    </span>
+                  </InfoLabel>
+                ) : null}
+
+                {missingLanguages.length &&
+                keepsFilePerLanguage({ wantedLanguages, originalLanguage }) ? (
+                  <InfoLabel
+                    className={styles.detailsInfoLabel}
+                    name={translate('MissingLanguages')}
+                    size={sizes.LARGE}
+                  >
+                    <span className={styles.missingLanguages}>
+                      {missingLanguages
+                        .map((language) => language.name)
+                        .join(', ')}
                     </span>
                   </InfoLabel>
                 ) : null}

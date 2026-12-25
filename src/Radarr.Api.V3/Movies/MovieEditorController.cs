@@ -80,6 +80,11 @@ namespace Radarr.Api.V3.Movies
                     });
                 }
 
+                if (resource.WantedLanguages != null)
+                {
+                    movie.WantedLanguages = resource.WantedLanguages;
+                }
+
                 if (resource.Tags != null)
                 {
                     var newTags = resource.Tags;

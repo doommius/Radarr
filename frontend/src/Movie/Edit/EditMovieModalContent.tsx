@@ -25,6 +25,7 @@ import {
 } from 'Helpers/Props';
 import MoveMovieModal from 'Movie/MoveMovie/MoveMovieModal';
 import useMovie from 'Movie/useMovie';
+import WantedLanguagesInput from 'Movie/WantedLanguages/WantedLanguagesInput';
 import { saveMovie, setMovieValue } from 'Store/Actions/movieActions';
 import selectSettings from 'Store/Selectors/selectSettings';
 import { InputChanged } from 'typings/inputs';
@@ -52,6 +53,7 @@ function EditMovieModalContent({
     qualityProfileId,
     path,
     tags,
+    wantedLanguages = [],
     rootFolderPath: initialRootFolderPath,
   } = useMovie(movieId)!;
 
@@ -77,6 +79,7 @@ function EditMovieModalContent({
         qualityProfileId,
         path,
         tags,
+        wantedLanguages,
       },
       pendingChanges,
       saveError
@@ -87,6 +90,7 @@ function EditMovieModalContent({
     qualityProfileId,
     path,
     tags,
+    wantedLanguages,
     pendingChanges,
     saveError,
   ]);
@@ -200,6 +204,17 @@ function EditMovieModalContent({
               type={inputTypes.QUALITY_PROFILE_SELECT}
               name="qualityProfileId"
               {...settings.qualityProfileId}
+              onChange={handleInputChange}
+            />
+          </FormGroup>
+
+          <FormGroup size={sizes.MEDIUM}>
+            <FormLabel>{translate('WantedLanguages')}</FormLabel>
+
+            <WantedLanguagesInput
+              name="wantedLanguages"
+              helpText={translate('WantedLanguagesHelpText')}
+              {...settings.wantedLanguages}
               onChange={handleInputChange}
             />
           </FormGroup>

@@ -18,6 +18,7 @@ interface CssExports {
   'info': string;
   'innerContentBody': string;
   'links': string;
+  'missingLanguages': string;
   'monitorToggleButton': string;
   'movieNavigationButton': string;
   'movieNavigationButtons': string;
@@ -39,6 +40,7 @@ interface CssExports {
   'titleContainer': string;
   'titleRow': string;
   'toggleMonitoredContainer': string;
+  'wantedLanguages': string;
   'year': string;
 }
 export const cssExports: CssExports;

@@ -90,6 +90,12 @@ namespace Radarr.Api.V3.Movies
         public DateTime? LastSearchTime { get; set; }
         public MovieStatisticsResource Statistics { get; set; }
 
+        // Keep one file per language for each of these languages when two or more are set
+        public List<Language> WantedLanguages { get; set; }
+
+        // Wanted languages without a file (only for movies with two or more wanted languages)
+        public List<Language> MissingLanguages { get; set; }
+
         // Hiding this so people don't think its usable (only used to set the initial state)
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         [SwaggerIgnore]
@@ -170,6 +176,8 @@ namespace Radarr.Api.V3.Movies
                 Collection = collection,
                 Popularity = model.MovieMetadata.Value.Popularity,
                 LastSearchTime = model.LastSearchTime,
+                WantedLanguages = model.WantedLanguages ?? new List<Language>(),
+                MissingLanguages = new List<Language>()
             };
         }
 
@@ -218,13 +226,20 @@ namespace Radarr.Api.V3.Movies
 
                 Tags = resource.Tags ?? new HashSet<int>(),
                 Added = resource.Added,
-                AddOptions = resource.AddOptions
+                AddOptions = resource.AddOptions,
+                WantedLanguages = resource.WantedLanguages ?? new List<Language>()
             };
         }
 
         public static Movie ToModel(this MovieResource resource, Movie movie)
         {
             var updatedMovie = resource.ToModel();
+
+            if (resource.WantedLanguages == null)
+            {
+                // Not sent, keep the current wanted languages
+                updatedMovie.WantedLanguages = null;
+            }
 
             movie.ApplyChanges(updatedMovie);
 
