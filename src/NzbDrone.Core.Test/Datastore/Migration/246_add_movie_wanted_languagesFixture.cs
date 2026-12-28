@@ -70,5 +70,49 @@ namespace NzbDrone.Core.Test.Datastore.Migration
             movies.Should().HaveCount(1);
             movies.First()["WantedLanguages"].Should().Be("[1,2]");
         }
+
+        [Test]
+        public void should_add_oidc_logouts_from_migration_245()
+        {
+            var db = WithMigrationTestDb();
+
+            db.Query("SELECT \"SessionId\", \"Subject\", \"Timestamp\" FROM \"OidcLogouts\"").Should().BeEmpty();
+        }
+
+        [Test]
+        public void should_repair_database_that_applied_wanted_languages_as_migration_245()
+        {
+            var db = WithMigrationTestDb(c =>
+            {
+                c.Delete.Table("OidcLogouts");
+                c.Alter.Table("Movies").AddColumn("WantedLanguages").AsString().WithDefaultValue("[]");
+
+                c.Insert.IntoTable("Movies").Row(new
+                {
+                    MovieMetadataId = 1,
+                    Monitored = true,
+                    MinimumAvailability = 3,
+                    QualityProfileId = 1,
+                    MovieFileId = 0,
+                    Path = "/movies/Movie (2020)",
+                    Added = DateTime.UtcNow,
+                    Tags = "[]",
+                    WantedLanguages = "[1,2]"
+                });
+            });
+
+            var movies = db.Query("SELECT \"WantedLanguages\" FROM \"Movies\"");
+
+            movies.Should().HaveCount(1);
+            movies.First()["WantedLanguages"].Should().Be("[1,2]");
+
+            db.Query("INSERT INTO \"OidcLogouts\" (\"SessionId\", \"Timestamp\") VALUES ('session', '2026-01-01 00:00:00Z')");
+
+            var logouts = db.Query("SELECT \"Id\", \"SessionId\", \"Subject\" FROM \"OidcLogouts\"");
+
+            logouts.Should().HaveCount(1);
+            logouts.First()["Id"].Should().Be(1);
+            logouts.First()["SessionId"].Should().Be("session");
+        }
     }
 }
