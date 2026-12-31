@@ -9,6 +9,7 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.History;
+using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.MediaFiles.MovieImport;
@@ -345,6 +346,47 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport
             Mocker.GetMock<IUpgradeMediaFiles>()
                   .Verify(v => v.UpgradeMovieFile(It.Is<MovieFile>(e => e.SceneName == firstDecision.LocalMovie.SceneName), _approvedDecisions.First().LocalMovie, false),
                       Times.Once());
+        }
+
+        private List<ImportDecision> GivenLanguageDecisions(List<Language> wantedLanguages)
+        {
+            var movie = _approvedDecisions.First().LocalMovie.Movie;
+            movie.WantedLanguages = wantedLanguages;
+
+            ImportDecision Decision(string name, params Language[] languages) => new ImportDecision(new LocalMovie
+            {
+                Movie = movie,
+                Path = Path.Combine(movie.Path, name),
+                Quality = new QualityModel(),
+                Languages = languages.ToList()
+            });
+
+            return new List<ImportDecision>
+            {
+                Decision("Movie [EN].avi", Language.English),
+                Decision("Movie [DA].avi", Language.Danish),
+                Decision("Movie [DA] 2.avi", Language.Danish)
+            };
+        }
+
+        [Test]
+        public void should_import_one_file_per_language_slot_when_movie_keeps_a_file_per_language()
+        {
+            GivenExistingFileOnDisk();
+
+            var result = Subject.Import(GivenLanguageDecisions(new List<Language> { Language.English, Language.Danish }), false);
+
+            result.Where(i => i.Result == ImportResultType.Imported).Should().HaveCount(2);
+        }
+
+        [Test]
+        public void should_import_one_file_per_movie_with_a_single_wanted_language()
+        {
+            GivenExistingFileOnDisk();
+
+            var result = Subject.Import(GivenLanguageDecisions(new List<Language> { Language.English }), false);
+
+            result.Where(i => i.Result == ImportResultType.Imported).Should().HaveCount(1);
         }
     }
 }

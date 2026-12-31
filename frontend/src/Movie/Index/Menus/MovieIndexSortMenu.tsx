@@ -200,6 +200,15 @@ function MovieIndexSortMenu(props: MovieIndexSortMenuProps) {
         </SortMenuItem>
 
         <SortMenuItem
+          name="wantedLanguages"
+          sortKey={sortKey}
+          sortDirection={sortDirection}
+          onPress={onSortSelect}
+        >
+          {translate('WantedLanguages')}
+        </SortMenuItem>
+
+        <SortMenuItem
           name="tags"
           sortKey={sortKey}
           sortDirection={sortDirection}

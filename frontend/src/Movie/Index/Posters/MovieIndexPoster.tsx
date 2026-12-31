@@ -91,6 +91,7 @@ function MovieIndexPoster(props: MovieIndexPosterProps) {
     certification,
     originalTitle,
     originalLanguage,
+    wantedLanguages = [],
     tags = [],
   } = movie;
 
@@ -383,6 +384,7 @@ function MovieIndexPoster(props: MovieIndexPosterProps) {
         certification={certification}
         originalTitle={originalTitle}
         originalLanguage={originalLanguage}
+        wantedLanguages={wantedLanguages}
         tags={tags}
         showTmdbRating={showTmdbRating}
         showImdbRating={showImdbRating}

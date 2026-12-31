@@ -32,6 +32,7 @@
 }
 
 .originalLanguage,
+.wantedLanguages,
 .qualityProfileId {
   composes: cell;
 

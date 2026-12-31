@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Profiles.Qualities;
 
@@ -14,6 +15,7 @@ namespace NzbDrone.Core.Movies
         {
             Tags = new HashSet<int>();
             MovieMetadata = new MovieMetadata();
+            WantedLanguages = new List<Language>();
         }
 
         public int MovieMetadataId { get; set; }
@@ -36,6 +38,15 @@ namespace NzbDrone.Core.Movies
         public int MovieFileId { get; set; }
 
         public bool HasFile => MovieFileId > 0;
+
+        // Opt-in: with two or more wanted languages one file per language ("language slot") is kept for the movie.
+        // MovieFileId stays the primary file, the other files are linked through MovieFile.MovieId.
+        public List<Language> WantedLanguages { get; set; }
+
+        public Movie ShallowClone()
+        {
+            return (Movie)MemberwiseClone();
+        }
 
         // compatibility properties
         public string Title
@@ -158,6 +169,7 @@ namespace NzbDrone.Core.Movies
             RootFolderPath = otherMovie.RootFolderPath;
             Tags = otherMovie.Tags;
             AddOptions = otherMovie.AddOptions;
+            WantedLanguages = otherMovie.WantedLanguages ?? WantedLanguages;
         }
     }
 }

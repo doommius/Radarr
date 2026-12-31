@@ -6,6 +6,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.AutoTagging;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Events;
@@ -43,6 +44,7 @@ namespace NzbDrone.Core.Movies
         Movie UpdateMovie(Movie movie);
         List<Movie> UpdateMovie(List<Movie> movies, bool useExistingRelativeFolder);
         void UpdateLastSearchTime(Movie movie);
+        void SetFileId(Movie movie, int movieFileId);
         List<int> GetRecommendedTmdbIds();
         bool MoviePathExists(string folder);
         void RemoveAddOptions(Movie movie);
@@ -59,6 +61,8 @@ namespace NzbDrone.Core.Movies
         private readonly IEventAggregator _eventAggregator;
         private readonly IBuildMoviePaths _moviePathBuilder;
         private readonly IAutoTaggingService _autoTaggingService;
+        private readonly IMediaFileRepository _mediaFileRepository;
+        private readonly ILanguageSlotStatusService _languageSlotStatusService;
         private readonly Logger _logger;
 
         public MovieService(IMovieRepository movieRepository,
@@ -66,9 +70,13 @@ namespace NzbDrone.Core.Movies
                             IConfigService configService,
                             IBuildMoviePaths moviePathBuilder,
                             IAutoTaggingService autoTaggingService,
+                            IMediaFileRepository mediaFileRepository,
+                            ILanguageSlotStatusService languageSlotStatusService,
                             Logger logger)
         {
             _movieRepository = movieRepository;
+            _mediaFileRepository = mediaFileRepository;
+            _languageSlotStatusService = languageSlotStatusService;
             _eventAggregator = eventAggregator;
             _configService = configService;
             _moviePathBuilder = moviePathBuilder;
@@ -289,6 +297,12 @@ namespace NzbDrone.Core.Movies
             _movieRepository.SetFields(movie, e => e.LastSearchTime);
         }
 
+        public void SetFileId(Movie movie, int movieFileId)
+        {
+            movie.MovieFileId = movieFileId;
+            _movieRepository.SetFields(movie, m => m.MovieFileId);
+        }
+
         public bool MoviePathExists(string folder)
         {
             return _movieRepository.MoviePathExists(folder);
@@ -356,7 +370,10 @@ namespace NzbDrone.Core.Movies
 
         public PagingSpec<Movie> MoviesWithoutFiles(PagingSpec<Movie> pagingSpec)
         {
-            var movieResult = _movieRepository.MoviesWithoutFiles(pagingSpec);
+            // Movies with several wanted languages also count as missing while a language slot has no file
+            var missingSlotMovieIds = _languageSlotStatusService.GetMovieIdsWithMissingSlots();
+
+            var movieResult = _movieRepository.MoviesWithoutFiles(pagingSpec, missingSlotMovieIds);
 
             return movieResult;
         }
@@ -439,6 +456,30 @@ namespace NzbDrone.Core.Movies
         public void Handle(MovieFileAddedEvent message)
         {
             var movie = message.MovieFile.Movie;
+
+            if (movie.IsMultiLanguage())
+            {
+                // The movie attached to the file can be stale or a language slot view, use the stored movie
+                var storedMovie = _movieRepository.Get(movie.Id);
+
+                if (storedMovie.MovieFileId > 0 &&
+                    storedMovie.MovieFileId != message.MovieFile.Id &&
+                    _mediaFileRepository.Find(storedMovie.MovieFileId) != null)
+                {
+                    // Keep the existing primary file, this file fills another language slot
+                    movie.MovieFileId = storedMovie.MovieFileId;
+                    _logger.Info("Adding file [{0}] to movie [{1}] as additional language file", message.MovieFile.RelativePath, storedMovie);
+
+                    return;
+                }
+
+                movie.MovieFileId = message.MovieFile.Id;
+                SetFileId(storedMovie, message.MovieFile.Id);
+                _logger.Info("Assigning file [{0}] to movie [{1}]", message.MovieFile.RelativePath, storedMovie);
+
+                return;
+            }
+
             movie.MovieFileId = message.MovieFile.Id;
             _movieRepository.Update(movie);
 
@@ -450,6 +491,23 @@ namespace NzbDrone.Core.Movies
         {
             foreach (var movie in GetMoviesByFileId(message.MovieFile.Id))
             {
+                if (movie.IsMultiLanguage())
+                {
+                    // Promote another language file of the movie to be the primary file
+                    var promote = _mediaFileRepository.GetFilesByMovie(movie.Id)
+                                                      .Where(f => f.Id != message.MovieFile.Id)
+                                                      .OrderBy(f => f.DateAdded)
+                                                      .FirstOrDefault();
+
+                    if (promote != null)
+                    {
+                        _logger.Debug("Promoting file {0} to primary file for movie {1}.", promote.Id, movie.Id);
+                        SetFileId(movie, promote.Id);
+
+                        continue;
+                    }
+                }
+
                 _logger.Debug("Detaching movie {0} from file.", movie.Id);
                 movie.MovieFileId = 0;
 

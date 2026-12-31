@@ -1,5 +1,6 @@
 using NLog;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications
@@ -18,6 +19,13 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
         public virtual DownloadSpecDecision IsSatisfiedBy(RemoteMovie subject, ReleaseDecisionInformation information)
         {
+            if (subject.Movie.IsMultiLanguage())
+            {
+                // The movie's wanted languages decide, see WantedLanguagesSpecification
+                _logger.Debug("Movie keeps a file per wanted language, skipping quality profile language check.");
+                return DownloadSpecDecision.Accept();
+            }
+
             var wantedLanguage = subject.Movie.QualityProfile.Language;
 
             if (wantedLanguage == Language.Any)

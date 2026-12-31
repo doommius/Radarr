@@ -9,6 +9,7 @@ import { icons } from 'Helpers/Props';
 import Language from 'Language/Language';
 import { Ratings } from 'Movie/Movie';
 import MoviePopularityIndex from 'Movie/MoviePopularityIndex';
+import { getWantedLanguageNames } from 'Movie/WantedLanguages/getWantedLanguages';
 import QualityProfile from 'typings/QualityProfile';
 import formatDate from 'Utilities/Date/formatDate';
 import formatDateTime from 'Utilities/Date/formatDateTime';
@@ -33,6 +34,7 @@ interface MovieIndexPosterInfoProps {
   certification: string;
   originalTitle: string;
   originalLanguage: Language;
+  wantedLanguages: Language[];
   sizeOnDisk?: number;
   tags: number[];
   sortKey: string;
@@ -68,6 +70,7 @@ function MovieIndexPosterInfo(props: MovieIndexPosterInfoProps) {
     certification,
     originalTitle,
     originalLanguage,
+    wantedLanguages,
     sizeOnDisk = 0,
     tags = [],
     sortKey,
@@ -310,6 +313,14 @@ function MovieIndexPosterInfo(props: MovieIndexPosterInfoProps) {
     return (
       <div className={styles.info} title={translate('OriginalLanguage')}>
         {originalLanguage.name}
+      </div>
+    );
+  }
+
+  if (sortKey === 'wantedLanguages' && wantedLanguages?.length) {
+    return (
+      <div className={styles.info} title={translate('WantedLanguages')}>
+        {getWantedLanguageNames({ wantedLanguages, originalLanguage })}
       </div>
     );
   }

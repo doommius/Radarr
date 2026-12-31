@@ -1,3 +1,37 @@
+# Radarr multilang
+
+This is my fork of [Radarr](https://github.com/Radarr/Radarr) for keeping a movie in more than one language. It adds:
+
+* **Several wanted languages per movie.** Pick two or more on a movie, when adding one, or for many at once in the movie editor. With none or one selected, Radarr keeps a single file as usual.
+* **One file kept per language.** An English and a Danish release of the same movie are searched for, upgraded and kept separately. A file that has both audio languages counts for both. File names get a tag such as `[EN+DA]`; use `{Language Slots}` in the movie format to place it yourself.
+* **A Release Languages indexer setting** (Newznab and Torznab) for indexers where every release has a certain audio language but the release name doesn't say so.
+
+It answers [Radarr#5791](https://github.com/Radarr/Radarr/issues/5791), and the language part of [Radarr#1910](https://github.com/Radarr/Radarr/issues/1910).
+
+The `multilang` branch tracks upstream `develop` and is rebased on it twice a week, so its history gets rewritten. Everything else is plain Radarr. Please report problems with this fork [here](https://github.com/doommius/Radarr/issues), not to the Radarr team.
+
+### Running it
+
+There is a Docker image for linux/amd64, built from every push to `multilang`:
+
+```sh
+docker run -d --name radarr-multilang \
+  -p 7878:7878 \
+  -e PUID=1000 -e PGID=1000 -e TZ=Etc/UTC \
+  -v /path/to/config:/config \
+  -v /path/to/media:/media \
+  --restart unless-stopped \
+  ghcr.io/doommius/radarr-multilang:latest
+```
+
+`latest` is the newest build. Each build is also tagged with its short commit hash if you want to pin one.
+
+**Back up your config folder before switching from regular Radarr.** The fork adds a database migration that only goes one way: once it has run, you can't go back to upstream releases on the same database. To go back, restore the backup. When switching, keep the container paths for your media and downloads the same as before.
+
+The upstream README follows.
+
+---
+
 # Radarr
 
 [![Build Status](https://dev.azure.com/Radarr/Radarr/_apis/build/status/Radarr.Radarr?branchName=develop)](https://dev.azure.com/Radarr/Radarr/_build/latest?definitionId=1&branchName=develop)

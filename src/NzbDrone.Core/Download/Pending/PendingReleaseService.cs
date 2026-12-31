@@ -10,6 +10,8 @@ using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download.Aggregation;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Jobs;
+using NzbDrone.Core.Languages;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Movies.Events;
@@ -30,7 +32,7 @@ namespace NzbDrone.Core.Download.Pending
         List<Queue.Queue> GetPendingQueue();
         Queue.Queue FindPendingQueueItem(int queueId);
         void RemovePendingQueueItems(int queueId);
-        RemoteMovie OldestPendingRelease(int movieId);
+        RemoteMovie OldestPendingRelease(int movieId, List<Language> languages = null);
     }
 
     public class PendingReleaseService : IPendingReleaseService,
@@ -200,7 +202,8 @@ namespace NzbDrone.Core.Download.Pending
             }
 
             // Return best quality release for each movie
-            var deduped = queued.Where(q => q.Movie != null).GroupBy(q => q.Movie.Id).Select(g =>
+            // Movies with several wanted languages: best release for each language slot
+            var deduped = queued.Where(q => q.Movie != null).GroupBy(q => GetQueueGroupKey(q)).Select(g =>
             {
                 var movies = g.First().Movie;
 
@@ -227,11 +230,12 @@ namespace NzbDrone.Core.Download.Pending
             _repository.DeleteMany(releasesToRemove.Select(c => c.Id));
         }
 
-        public RemoteMovie OldestPendingRelease(int movieId)
+        public RemoteMovie OldestPendingRelease(int movieId, List<Language> languages = null)
         {
             var movieReleases = GetPendingReleases(movieId);
 
             return movieReleases.Select(r => r.RemoteMovie)
+                                 .Where(r => languages == null || SharesLanguageSlot(r, languages))
                                  .MaxBy(p => p.Release.AgeHours);
         }
 
@@ -404,7 +408,8 @@ namespace NzbDrone.Core.Download.Pending
             var pendingReleases = GetPendingReleases(remoteMovie.Movie.Id);
 
             var existingReports = pendingReleases.Where(r => r.RemoteMovie.Movie.Id == remoteMovie.Movie.Id)
-                                                             .ToList();
+                                                 .Where(r => CoversLanguageSlots(remoteMovie, r.RemoteMovie))
+                                                 .ToList();
 
             if (existingReports.Empty())
             {
@@ -426,6 +431,47 @@ namespace NzbDrone.Core.Download.Pending
                     Delete(existingReport);
                 }
             }
+        }
+
+        private static string GetQueueGroupKey(Queue.Queue queueItem)
+        {
+            var movie = queueItem.Movie;
+
+            if (!movie.IsMultiLanguage())
+            {
+                return movie.Id.ToString();
+            }
+
+            return $"{movie.Id}{LanguageSlotHelper.GetSlotToken(LanguageSlotHelper.GetSlots(movie, queueItem.Languages))}";
+        }
+
+        // Movies with several wanted languages: a delay only runs per language slot
+        private static bool SharesLanguageSlot(RemoteMovie pending, List<Language> languages)
+        {
+            var movie = pending.Movie;
+
+            if (movie == null || !movie.IsMultiLanguage())
+            {
+                return true;
+            }
+
+            return LanguageSlotHelper.GetSlots(movie, pending.Languages)
+                                     .Intersect(LanguageSlotHelper.GetSlots(movie, languages))
+                                     .Any();
+        }
+
+        // Movies with several wanted languages: a grab only replaces pending releases for slots it fills
+        private static bool CoversLanguageSlots(RemoteMovie grabbed, RemoteMovie pending)
+        {
+            var movie = grabbed.Movie;
+
+            if (!movie.IsMultiLanguage())
+            {
+                return true;
+            }
+
+            return LanguageSlotHelper.CoversAll(LanguageSlotHelper.GetSlots(movie, grabbed.Languages),
+                                                LanguageSlotHelper.GetSlots(movie, pending.Languages));
         }
 
         private void RemoveRejected(List<DownloadDecision> rejected)

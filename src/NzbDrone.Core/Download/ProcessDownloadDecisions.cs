@@ -8,6 +8,7 @@ using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Indexers;
+using NzbDrone.Core.LanguageSlots;
 
 namespace NzbDrone.Core.Download
 {
@@ -166,7 +167,19 @@ namespace NzbDrone.Core.Download
 
         private bool IsMovieProcessed(List<DownloadDecision> decisions, DownloadDecision report)
         {
-            var movieId = report.RemoteMovie.Movie.Id;
+            var movie = report.RemoteMovie.Movie;
+            var movieId = movie.Id;
+
+            if (movie.IsMultiLanguage())
+            {
+                // Only processed when the releases for this movie together fill every language slot of this release
+                var slots = LanguageSlotHelper.GetSlots(movie, report.RemoteMovie.Languages);
+                var processedSlots = decisions.Where(d => d.RemoteMovie.Movie.Id == movieId)
+                                              .SelectMany(d => LanguageSlotHelper.GetSlots(movie, d.RemoteMovie.Languages))
+                                              .ToList();
+
+                return processedSlots.Any() && LanguageSlotHelper.CoversAll(processedSlots, slots);
+            }
 
             return decisions.Select(r => r.RemoteMovie.Movie)
                             .Select(e => e.Id)

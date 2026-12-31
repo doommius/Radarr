@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using FizzWare.NBuilder;
 using FluentAssertions;
@@ -11,6 +12,7 @@ using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Indexers;
+using NzbDrone.Core.Languages;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Qualities;
@@ -285,6 +287,49 @@ namespace NzbDrone.Core.Test.Download.DownloadApprovedReportsTests
             result.Rejected.Should().NotBeEmpty();
 
             ExceptionVerification.ExpectedWarns(1);
+        }
+
+        private RemoteMovie GetLanguageRelease(Movie movie, params Language[] languages)
+        {
+            var remoteMovie = GetRemoteMovie(new QualityModel(Quality.HDTV720p), movie);
+            remoteMovie.Languages = languages.ToList();
+            remoteMovie.ParsedMovieInfo.Languages = languages.ToList();
+
+            return remoteMovie;
+        }
+
+        [Test]
+        public async Task should_download_one_release_per_language_slot()
+        {
+            var movie = GetMovie(1);
+            movie.WantedLanguages = new List<Language> { Language.English, Language.Danish };
+
+            var decisions = new List<DownloadDecision>
+            {
+                new DownloadDecision(GetLanguageRelease(movie, Language.English)),
+                new DownloadDecision(GetLanguageRelease(movie, Language.Danish)),
+                new DownloadDecision(GetLanguageRelease(movie, Language.Danish)),
+                new DownloadDecision(GetLanguageRelease(movie, Language.English, Language.Danish))
+            };
+
+            await Subject.ProcessDecisions(decisions);
+            Mocker.GetMock<IDownloadService>().Verify(v => v.DownloadReport(It.IsAny<RemoteMovie>(), null), Times.Exactly(2));
+        }
+
+        [Test]
+        public async Task should_only_download_movie_once_when_movie_has_a_single_wanted_language()
+        {
+            var movie = GetMovie(1);
+            movie.WantedLanguages = new List<Language> { Language.English };
+
+            var decisions = new List<DownloadDecision>
+            {
+                new DownloadDecision(GetLanguageRelease(movie, Language.English)),
+                new DownloadDecision(GetLanguageRelease(movie, Language.Danish))
+            };
+
+            await Subject.ProcessDecisions(decisions);
+            Mocker.GetMock<IDownloadService>().Verify(v => v.DownloadReport(It.IsAny<RemoteMovie>(), null), Times.Once());
         }
     }
 }

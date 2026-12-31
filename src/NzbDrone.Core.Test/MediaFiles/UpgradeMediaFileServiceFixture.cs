@@ -1,9 +1,12 @@
+using System.Collections.Generic;
 using System.IO;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
+using NzbDrone.Core.Languages;
+using NzbDrone.Core.LanguageSlots;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.MovieImport;
 using NzbDrone.Core.Movies;
@@ -123,6 +126,41 @@ namespace NzbDrone.Core.Test.MediaFiles
             Assert.Throws<RootFolderNotFoundException>(() => Subject.UpgradeMovieFile(_movieFile, _localMovie));
 
             Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(_localMovie.Movie.MovieFile, DeleteMediaFileReason.Upgrade), Times.Never());
+        }
+
+        [Test]
+        public void should_only_replace_files_returned_for_the_language_slots_when_movie_keeps_a_file_per_language()
+        {
+            GivenSingleMovieWithSingleMovieFile();
+            _localMovie.Movie.WantedLanguages = new List<Language> { Language.English, Language.Danish };
+
+            var replaced = new MovieFile { Id = 2, RelativePath = @"A.Movie.2019 [DA].avi" };
+
+            Mocker.GetMock<ILanguageSlotService>()
+                  .Setup(s => s.GetFilesToReplace(_localMovie))
+                  .Returns(new List<MovieFile> { replaced });
+
+            var result = Subject.UpgradeMovieFile(_movieFile, _localMovie);
+
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(replaced, DeleteMediaFileReason.Upgrade), Times.Once());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.Is<MovieFile>(f => f.Id == 1), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+            result.OldFiles.Should().ContainSingle(f => f.MovieFile.Id == 2);
+        }
+
+        [Test]
+        public void should_not_delete_anything_when_no_file_is_in_the_same_language_slot()
+        {
+            GivenSingleMovieWithSingleMovieFile();
+            _localMovie.Movie.WantedLanguages = new List<Language> { Language.English, Language.Danish };
+
+            Mocker.GetMock<ILanguageSlotService>()
+                  .Setup(s => s.GetFilesToReplace(_localMovie))
+                  .Returns(new List<MovieFile>());
+
+            Subject.UpgradeMovieFile(_movieFile, _localMovie);
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<MovieFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
         }
     }
 }
